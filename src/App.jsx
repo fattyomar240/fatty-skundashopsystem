@@ -1,0 +1,275 @@
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, Navigate } from 'react-router-dom';
+import Navbar from './components/Navbar';
+import Sidebar from './components/Sidebar';
+import Dashboard from './components/Dashboard';
+import LoanManager from './components/LoanManager';
+import SupplierManager from './components/SupplierManager';
+import ReportsPage from './components/ReportsPage';
+import SettingsManager from './components/SettingsManager';
+import ExportImportModal from './components/ExportImportModal';
+import { Toaster } from './components/ui/sonner';
+import { toast } from 'sonner';
+import {
+  getLoans,
+  saveLoans,
+  getSupplies,
+  saveSupplies,
+  getSettings,
+  saveSettings,
+  resetToDemoData,
+} from './utils/storage';
+import { isLoanOverdue } from './utils/formatters';
+
+export default function App() {
+  const [loans, setLoans] = useState([]);
+  const [supplies, setSupplies] = useState([]);
+  const [settings, setSettings] = useState(getSettings());
+  const [isExportImportOpen, setIsExportImportOpen] = useState(false);
+
+  // ── Dark Mode ──
+  const [isDark, setIsDark] = useState(() => {
+    const saved = localStorage.getItem('omar_shop_dark_mode');
+    return saved ? JSON.parse(saved) : false;
+  });
+
+  useEffect(() => {
+    const root = document.documentElement;
+    if (isDark) {
+      root.classList.add('dark');
+    } else {
+      root.classList.remove('dark');
+    }
+    localStorage.setItem('omar_shop_dark_mode', JSON.stringify(isDark));
+  }, [isDark]);
+
+  const toggleDark = () => setIsDark((prev) => !prev);
+
+  useEffect(() => {
+    refreshData();
+  }, []);
+
+  const refreshData = () => {
+    setLoans(getLoans());
+    setSupplies(getSupplies());
+    setSettings(getSettings());
+  };
+
+  const handleSaveSettings = (newSettings) => {
+    setSettings(newSettings);
+    saveSettings(newSettings);
+  };
+
+  const handleToggleSidebarCollapse = () => {
+    const updated = {
+      ...settings,
+      sidebarCollapsed: !settings.sidebarCollapsed,
+    };
+    handleSaveSettings(updated);
+  };
+
+  const handleResetDemo = () => {
+    if (window.confirm('Reset all shop records to default demo data? Any unsaved changes will be replaced.')) {
+      resetToDemoData();
+      refreshData();
+      toast.info('Reset to default demo data');
+    }
+  };
+
+  // Loan Handlers
+  const handleAddLoan = (newLoan) => {
+    const updated = [newLoan, ...loans];
+    setLoans(updated);
+    saveLoans(updated);
+    toast.success('Loan Created', {
+      description: `GMD ${Number(newLoan.amount).toFixed(2)} recorded for ${newLoan.customerName}`,
+    });
+  };
+
+  const handleUpdateLoan = (updatedLoan) => {
+    const updated = loans.map((l) => (l.id === updatedLoan.id ? updatedLoan : l));
+    setLoans(updated);
+    saveLoans(updated);
+    toast.info('Loan Updated', {
+      description: `Details for ${updatedLoan.customerName} were updated.`,
+    });
+  };
+
+  const handleDeleteLoan = (loanId) => {
+    const updated = loans.filter((l) => l.id !== loanId);
+    setLoans(updated);
+    saveLoans(updated);
+    toast.error('Loan Deleted', {
+      description: 'The loan record was successfully removed.',
+    });
+  };
+
+  const handleAddLoanPayment = (loanId, paymentAmount, date, note) => {
+    const updated = loans.map((l) => {
+      if (l.id === loanId) {
+        const currentPaid = parseFloat(l.paidAmount) || 0;
+        const newPaid = currentPaid + paymentAmount;
+        const total = parseFloat(l.amount) || 0;
+        const isFullyPaid = newPaid >= total;
+
+        const newPayment = {
+          id: 'pay-' + Date.now(),
+          amount: paymentAmount,
+          date: date || new Date().toISOString(),
+          note: note || '',
+        };
+
+        return {
+          ...l,
+          paidAmount: newPaid,
+          status: isFullyPaid ? 'Fully Paid' : 'Partially Paid',
+          payments: [newPayment, ...(l.payments || [])],
+        };
+      }
+      return l;
+    });
+
+    setLoans(updated);
+    saveLoans(updated);
+    toast.success('Repayment Recorded', {
+      description: `Received GMD ${Number(paymentAmount).toFixed(2)} toward balance.`,
+    });
+  };
+
+  // Bread Supplier Handlers
+  const handleAddSupply = (newSupply) => {
+    const updated = [newSupply, ...supplies];
+    setSupplies(updated);
+    saveSupplies(updated);
+    toast.success('Delivery Recorded', {
+      description: `${newSupply.quantity} loaves saved for ${newSupply.supplierName}`,
+    });
+  };
+
+  const handleUpdateSupply = (updatedSupply) => {
+    const updated = supplies.map((s) => (s.id === updatedSupply.id ? updatedSupply : s));
+    setSupplies(updated);
+    saveSupplies(updated);
+    toast.info('Delivery Updated', {
+      description: 'Supply batch details were updated.',
+    });
+  };
+
+  const handleDeleteSupply = (supplyId) => {
+    const updated = supplies.filter((s) => s.id !== supplyId);
+    setSupplies(updated);
+    saveSupplies(updated);
+    toast.error('Delivery Deleted', {
+      description: 'Supply delivery record was removed.',
+    });
+  };
+
+  const overdueCount = loans.filter(isLoanOverdue).length;
+  const isSidebarMode = settings?.navigationMode === 'sidebar';
+
+  return (
+    <div className="min-h-screen flex flex-col md:flex-row text-slate-900 dark:text-slate-100 font-sans">
+      {/* Desktop Sidebar */}
+      {isSidebarMode && (
+        <Sidebar
+          onOpenExportImport={() => setIsExportImportOpen(true)}
+          settings={settings}
+          onToggleCollapse={handleToggleSidebarCollapse}
+          overdueCount={overdueCount}
+          isDark={isDark}
+          onToggleDark={toggleDark}
+        />
+      )}
+
+      {/* Main Content Area */}
+      <div className="flex-1 flex flex-col min-w-0">
+        {/* Top Header / Navigation (Desktop when topbar mode, and always on mobile) */}
+        <Navbar
+          onOpenExportImport={() => setIsExportImportOpen(true)}
+          settings={settings}
+          isDark={isDark}
+          onToggleDark={toggleDark}
+        />
+
+        {/* Main Workspace with React Router */}
+        <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-8 pb-24 md:pb-8">
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <Dashboard
+                  loans={loans}
+                  supplies={supplies}
+                  onOpenExportImport={() => setIsExportImportOpen(true)}
+                  settings={settings}
+                />
+              }
+            />
+            <Route
+              path="/loans"
+              element={
+                <LoanManager
+                  loans={loans}
+                  onAddLoan={handleAddLoan}
+                  onUpdateLoan={handleUpdateLoan}
+                  onDeleteLoan={handleDeleteLoan}
+                  onAddPayment={handleAddLoanPayment}
+                />
+              }
+            />
+            <Route
+              path="/supplier"
+              element={
+                <SupplierManager
+                  supplies={supplies}
+                  onAddSupply={handleAddSupply}
+                  onUpdateSupply={handleUpdateSupply}
+                  onDeleteSupply={handleDeleteSupply}
+                />
+              }
+            />
+            <Route
+              path="/reports"
+              element={<ReportsPage loans={loans} supplies={supplies} />}
+            />
+            <Route
+              path="/settings"
+              element={
+                <SettingsManager
+                  settings={settings}
+                  onSaveSettings={handleSaveSettings}
+                  onResetDemoData={handleResetDemo}
+                  onOpenExportImport={() => setIsExportImportOpen(true)}
+                />
+              }
+            />
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
+
+        {/* Footer */}
+        <footer className="print:hidden bg-slate-900 dark:bg-black/40 dark:border-slate-800 text-slate-400 py-5 sm:py-6 text-center text-xs border-t border-slate-800 pb-[max(5.5rem,env(safe-area-inset-bottom))] md:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+
+          <div className="max-w-7xl mx-auto px-4">
+            <p className="font-semibold text-slate-300">
+              {settings?.shopName || "Fatty's Shop"} Loans & Supplier Management System
+            </p>
+            <p className="mt-1 text-slate-500">
+              All shop data is stored locally in your browser session for maximum speed & privacy.
+            </p>
+          </div>
+        </footer>
+      </div>
+
+      {/* Export / Import Modal */}
+      <ExportImportModal
+        isOpen={isExportImportOpen}
+        onClose={() => setIsExportImportOpen(false)}
+        onDataChanged={refreshData}
+      />
+
+      {/* Modern Sonner Toast Notifications */}
+      <Toaster />
+    </div>
+  );
+}
