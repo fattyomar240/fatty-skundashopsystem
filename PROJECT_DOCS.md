@@ -98,6 +98,7 @@ Omar-Shop-main/
 |---|---|---|
 | `/` | `Dashboard.jsx` | Main overview with summary cards and recent activity |
 | `/loans` | `LoanManager.jsx` | Full customer loan records — add, edit, delete, pay |
+| `/customers` | `CustomersManager.jsx` | Search customers and view grouped balances and repayment history |
 | `/supplier` | `SupplierManager.jsx` | Bread delivery records — add, edit, delete, pay |
 | `/settings` | `SettingsManager.jsx` | App preferences and data backup options |
 | `*` (catch-all) | Redirect to `/` | Any unknown URL goes back to Dashboard |
@@ -133,6 +134,14 @@ Omar-Shop-main/
 - WhatsApp payment receipt — sends receipt after payment
 
 ---
+
+### 👥 Customers (/customers)
+- Customers are grouped automatically from existing customer loan records by phone number, with customer name used when no phone is available
+- Search profiles by customer name or phone number
+- View total loaned, amount paid, current outstanding balance, and account status
+- Open a customer profile to see every loan and its repayments in one place
+- Send a WhatsApp reminder directly from a profile when the customer has an outstanding balance
+- Customers, individual loans, payment totals, and reminders all use the same locally stored loan data
 
 ### 🚚 Supplier Manager (/supplier)
 - Add new delivery batch with: Supplier name, Phone number, Delivery date, Quantity of loaves, Unit price per loaf, Auto-calculated total cost, Amount paid at delivery, Notes
@@ -334,7 +343,7 @@ npm run preview  # Preview production build
 - [ ] Profit/loss summary report for bread sales
 
 ### 👥 Customer Management
-- [ ] Customer profiles page — all loans per customer in one place
+- [x] Customer profiles page — all loans per customer in one place
 - [ ] Customer search bar across all records
 - [ ] Customer trust/rating based on repayment history
 
@@ -376,6 +385,17 @@ npm run preview  # Preview production build
 ---
 
 *Last Updated: October 2026*
+
+---
+
+## 🗒️ Session Log — October 29, 2026
+
+### ✅ Customer Profiles Added
+- Added `/customers`, backed by the existing `loan` records in local storage.
+- Customers are combined when they share the same phone number; customers without a phone are grouped by normalized name.
+- Added customer search, loaned/paid/balance totals, overdue or settled status, complete loan history, and direct WhatsApp reminders.
+- Added the Customers page to desktop sidebar and top/mobile navigation.
+- Recorded the feature in `CHANGES.md` and updated this documentation.
 
 ---
 
@@ -421,7 +441,7 @@ These are things that could be added to make the app even more useful:
 - Profit/loss summary for bread sales
 
 **Customer Management:**
-- Customer profiles page — see all loans for one customer in one view
+- Customer profiles page — implemented; see all loans for one customer in one view
 - Global customer search bar
 - Customer trust rating based on repayment history
 

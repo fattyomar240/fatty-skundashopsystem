@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   AlertTriangle,
+  Users,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -31,6 +32,7 @@ export default function Sidebar({
       badge: overdueCount > 0 ? `${overdueCount} due` : null,
       badgeVariant: 'destructive',
     },
+    { path: '/customers', label: 'Customers', icon: Users },
     { path: '/supplier', label: 'Bread Supplier', icon: Truck },
     { path: '/reports', label: 'Reports', icon: Download },
     { path: '/settings', label: 'Settings', icon: Settings },

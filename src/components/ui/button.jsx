@@ -14,7 +14,8 @@ const buttonVariants = cva(
         secondary: "bg-slate-100 text-slate-900 hover:bg-slate-200",
         ghost: "hover:bg-slate-100 hover:text-slate-900 text-slate-700",
         link: "text-slate-900 underline-offset-4 hover:underline",
-        amber: "bg-amber-600 text-slate-950 hover:bg-amber-700 shadow-sm",
+        amber: "bg-amber-500 text-slate-950 hover:bg-amber-600 shadow-sm",
+        indigo: "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm",
       },
       size: {
         default: "h-10 px-4 py-2",

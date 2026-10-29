@@ -1,10 +1,11 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   CheckCircle,
   Download,
   Eye,
   Layout,
   RotateCcw,
+  SlidersHorizontal,
   Settings,
   Shield,
   Store,
@@ -16,21 +17,31 @@ import { toast } from 'sonner';
 
 function SettingSwitch({ id, checked, onChange, label }) {
   return (
-    <button
-      id={id}
-      type="button"
-      role="switch"
-      aria-checked={checked}
-      aria-label={label}
-      onClick={onChange}
-      className={`inline-flex h-9 min-w-[4.25rem] shrink-0 items-center justify-center rounded-xl border px-3 text-xs font-extrabold tracking-wide shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
-        checked
-          ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-          : 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
-      }`}
-    >
-      {checked ? 'ON' : 'OFF'}
-    </button>
+    <div className="flex items-center gap-5">
+      <span className="min-w-[1.25rem] text-lg font-normal text-slate-900 dark:text-slate-100" aria-hidden="true">
+        {checked ? 'On' : 'Off'}
+      </span>
+      <button
+        id={id}
+        type="button"
+        role="switch"
+        aria-checked={checked}
+        aria-label={label}
+        onClick={onChange}
+        className={`relative inline-flex h-[30px] w-[58px] shrink-0 items-center rounded-full p-[3px] shadow-inner transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900 ${
+          checked
+            ? 'bg-[#0878d4]'
+            : 'bg-slate-300 dark:bg-slate-600'
+        }`}
+      >
+        <span
+          aria-hidden="true"
+          className={`block h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ${
+            checked ? 'translate-x-[28px]' : 'translate-x-0'
+          }`}
+        />
+      </button>
+    </div>
   );
 }
 
@@ -58,8 +69,25 @@ export default function SettingsManager({
 }) {
   const [shopName, setShopName] = useState(settings?.shopName || "Fatty's Shop");
   const [shopSubtitle, setShopSubtitle] = useState(settings?.shopSubtitle || 'Loans & Supplies Tracker');
+  const [shopLogo, setShopLogo] = useState(settings?.shopLogo || '');
+  const [shopPhone, setShopPhone] = useState(settings?.shopPhone || '');
+  const [shopAddress, setShopAddress] = useState(settings?.shopAddress || '');
+  const [shopEmail, setShopEmail] = useState(settings?.shopEmail || '');
+  const [brandColor, setBrandColor] = useState(settings?.brandColor || '#1e3a8a');
+  const [breadColor, setBreadColor] = useState(settings?.breadColor || '#d97706');
+  const [identitySaveStatus, setIdentitySaveStatus] = useState('');
+  const identitySaveTimer = useRef(null);
   const [navigationMode, setNavigationMode] = useState(settings?.navigationMode || 'sidebar');
   const [showOverdueAlert, setShowOverdueAlert] = useState(settings?.showOverdueAlert ?? true);
+  const [featureToggles, setFeatureToggles] = useState({
+    overdueNotifications: settings?.overdueNotifications ?? true,
+    whatsappReminders: settings?.whatsappReminders ?? true,
+    loanPdfStatements: settings?.loanPdfStatements ?? true,
+    showPhoneInStatements: settings?.showPhoneInStatements ?? true,
+    showNotesInStatements: settings?.showNotesInStatements ?? true,
+    compactLoanTable: settings?.compactLoanTable ?? false,
+    confirmDestructiveActions: settings?.confirmDestructiveActions ?? true,
+  });
   const [widgets, setWidgets] = useState({
     customerLoansDue: settings?.dashboardWidgets?.customerLoansDue ?? true,
     totalLoansCollected: settings?.dashboardWidgets?.totalLoansCollected ?? true,
@@ -69,11 +97,30 @@ export default function SettingsManager({
     recentDeliveries: settings?.dashboardWidgets?.recentDeliveries ?? true,
   });
 
+  useEffect(() => () => {
+    if (identitySaveTimer.current) clearTimeout(identitySaveTimer.current);
+  }, []);
+
   useEffect(() => {
     setShopName(settings?.shopName || "Fatty's Shop");
     setShopSubtitle(settings?.shopSubtitle || 'Loans & Supplies Tracker');
+    setShopLogo(settings?.shopLogo || '');
+    setShopPhone(settings?.shopPhone || '');
+    setShopAddress(settings?.shopAddress || '');
+    setShopEmail(settings?.shopEmail || '');
+    setBrandColor(settings?.brandColor || '#1e3a8a');
+    setBreadColor(settings?.breadColor || '#d97706');
     setNavigationMode(settings?.navigationMode || 'sidebar');
     setShowOverdueAlert(settings?.showOverdueAlert ?? true);
+    setFeatureToggles({
+      overdueNotifications: settings?.overdueNotifications ?? true,
+      whatsappReminders: settings?.whatsappReminders ?? true,
+      loanPdfStatements: settings?.loanPdfStatements ?? true,
+      showPhoneInStatements: settings?.showPhoneInStatements ?? true,
+      showNotesInStatements: settings?.showNotesInStatements ?? true,
+      compactLoanTable: settings?.compactLoanTable ?? false,
+      confirmDestructiveActions: settings?.confirmDestructiveActions ?? true,
+    });
     setWidgets({
       customerLoansDue: settings?.dashboardWidgets?.customerLoansDue ?? true,
       totalLoansCollected: settings?.dashboardWidgets?.totalLoansCollected ?? true,
@@ -84,27 +131,98 @@ export default function SettingsManager({
     });
   }, [settings]);
 
-  const handleToggleWidget = (key) => {
-    setWidgets((previous) => ({ ...previous, [key]: !previous[key] }));
-  };
-
-  const handleSave = (event) => {
-    event.preventDefault();
-    if (!shopName.trim()) {
-      toast.error('Shop Name Required', { description: 'Please provide a shop name.' });
-      return;
-    }
-
+  const handleToggleOverdueAlert = () => {
+    const nextValue = !showOverdueAlert;
+    setShowOverdueAlert(nextValue);
     onSaveSettings({
       ...settings,
-      shopName: shopName.trim(),
-      shopSubtitle: shopSubtitle.trim(),
-      navigationMode,
-      showOverdueAlert,
-      dashboardWidgets: widgets,
+      showOverdueAlert: nextValue,
     });
-    toast.success('Settings Saved', {
-      description: 'Your shop preferences have been updated.',
+  };
+
+  const handleFeatureToggle = (key) => {
+    const nextToggles = { ...featureToggles, [key]: !featureToggles[key] };
+    setFeatureToggles(nextToggles);
+    onSaveSettings({ ...settings, ...nextToggles });
+  };
+
+  const handleToggleWidget = (key) => {
+    const nextWidgets = {
+      ...widgets,
+      [key]: !widgets[key],
+    };
+    setWidgets(nextWidgets);
+    onSaveSettings({
+      ...settings,
+      dashboardWidgets: nextWidgets,
+    });
+  };
+
+  const showSavedStatus = () => {
+    setIdentitySaveStatus('Saved automatically');
+    if (identitySaveTimer.current) clearTimeout(identitySaveTimer.current);
+    identitySaveTimer.current = setTimeout(() => setIdentitySaveStatus(''), 2500);
+  };
+
+  const handleShopNameChange = (value) => {
+    setShopName(value);
+    setIdentitySaveStatus('');
+  };
+
+  const handleShopSubtitleChange = (value) => {
+    setShopSubtitle(value);
+    setIdentitySaveStatus('');
+  };
+
+  const handleLogoUpload = (event) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      toast.error('Unsupported logo file', { description: 'Please choose a PNG, JPG, or WebP image.' });
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error('Logo is too large', { description: 'Choose an image smaller than 2 MB.' });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      setShopLogo(String(reader.result || ''));
+      setIdentitySaveStatus('');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const saveShopIdentity = () => {
+    const trimmedName = shopName.trim();
+    if (!trimmedName) {
+      setShopName(settings?.shopName || "Fatty's Shop");
+      toast.error('Shop Name Required', { description: 'Please provide a shop name.' });
+      return false;
+    }
+
+    const updatedSettings = {
+      ...settings,
+      shopName: trimmedName,
+      shopSubtitle: shopSubtitle.trim(),
+      shopLogo,
+      shopPhone: shopPhone.trim(),
+      shopAddress: shopAddress.trim(),
+      shopEmail: shopEmail.trim(),
+      brandColor,
+      breadColor,
+    };
+    setShopName(trimmedName);
+    setShopSubtitle(shopSubtitle.trim());
+    onSaveSettings(updatedSettings);
+    return true;
+  };
+
+  const handleNavigationChange = (mode) => {
+    setNavigationMode(mode);
+    onSaveSettings({
+      ...settings,
+      navigationMode: mode,
     });
   };
 
@@ -159,32 +277,37 @@ export default function SettingsManager({
               </p>
             </div>
           </div>
-          <Button type="submit" form="shop-settings-form" variant="amber" className="w-full sm:w-auto">
-            <CheckCircle className="mr-2 h-4 w-4" />
-            Save Changes
-          </Button>
         </div>
       </div>
 
-      <form id="shop-settings-form" onSubmit={handleSave} className="space-y-5">
+      <div className="space-y-5">
         <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <CardHeader className="pb-4">
-            <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
-              <Store className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
-              Shop identity
-            </CardTitle>
+            <div className="flex items-start justify-between gap-3">
+              <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
+                <Store className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+                Shop identity
+              </CardTitle>
+              {identitySaveStatus && (
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400" role="status">
+                  <CheckCircle className="h-4 w-4" />
+                  {identitySaveStatus}
+                </span>
+              )}
+            </div>
             <CardDescription className="dark:text-slate-400">
               This name and subtitle are shown in the app header and shop pages.
             </CardDescription>
           </CardHeader>
-          <CardContent className="grid gap-4 sm:grid-cols-2">
+          <CardContent className="space-y-4">
+            <div className="grid gap-4 sm:grid-cols-2">
             <label className="space-y-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
               Shop name
               <input
                 type="text"
                 required
                 value={shopName}
-                onChange={(event) => setShopName(event.target.value)}
+                onChange={(event) => handleShopNameChange(event.target.value)}
                 placeholder="e.g. Omar's Shop"
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium normal-case tracking-normal text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
@@ -194,11 +317,75 @@ export default function SettingsManager({
               <input
                 type="text"
                 value={shopSubtitle}
-                onChange={(event) => setShopSubtitle(event.target.value)}
+                onChange={(event) => handleShopSubtitleChange(event.target.value)}
                 placeholder="e.g. Loans & Supplies Tracker"
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium normal-case tracking-normal text-slate-900 outline-none transition focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
             </label>
+            </div>
+
+            <div className="grid gap-4 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[120px_1fr]">
+              <div className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-950">
+                {shopLogo ? (
+                  <img src={shopLogo} alt="Shop logo preview" className="h-full w-full object-contain" />
+                ) : (
+                  <Store className="h-10 w-10 text-slate-300" />
+                )}
+              </div>
+              <div>
+                <p className="text-sm font-bold text-slate-900 dark:text-slate-100">Shop logo</p>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Recommended: square PNG or JPG, up to 2 MB. The logo will appear on PDF documents.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <label className="cursor-pointer rounded-lg bg-slate-900 px-3 py-2 text-xs font-bold text-white dark:bg-blue-600">
+                    Choose logo
+                    <input type="file" accept="image/png,image/jpeg,image/webp" onChange={handleLogoUpload} className="hidden" />
+                  </label>
+                  {shopLogo && (
+                    <Button type="button" variant="outline" size="sm" onClick={() => setShopLogo('')}>Remove</Button>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <label className="space-y-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Phone
+                <input value={shopPhone} onChange={(event) => setShopPhone(event.target.value)} placeholder="e.g. +220 555 0182" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium normal-case text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+              </label>
+              <label className="space-y-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Email
+                <input value={shopEmail} onChange={(event) => setShopEmail(event.target.value)} placeholder="shop@example.com" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium normal-case text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+              </label>
+              <label className="space-y-2 text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">
+                Address
+                <input value={shopAddress} onChange={(event) => setShopAddress(event.target.value)} placeholder="Shop address" className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-medium normal-case text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100" />
+              </label>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                Main brand color
+                <span className="flex items-center gap-2 normal-case font-normal">
+                  <input type="color" value={brandColor} onChange={(event) => setBrandColor(event.target.value)} className="h-9 w-12 cursor-pointer rounded border-0 bg-transparent" />
+                  {brandColor}
+                </span>
+              </label>
+              <label className="flex items-center justify-between rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+                Bread accent color
+                <span className="flex items-center gap-2 normal-case font-normal">
+                  <input type="color" value={breadColor} onChange={(event) => setBreadColor(event.target.value)} className="h-9 w-12 cursor-pointer rounded border-0 bg-transparent" />
+                  {breadColor}
+                </span>
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <Button type="button" variant="amber" onClick={() => {
+                if (saveShopIdentity()) showSavedStatus();
+              }}>
+                <CheckCircle className="mr-2 h-4 w-4" />
+                Save shop details
+              </Button>
+            </div>
           </CardContent>
         </Card>
 
@@ -232,7 +419,7 @@ export default function SettingsManager({
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  onClick={() => setNavigationMode(option.value)}
+                  onClick={() => handleNavigationChange(option.value)}
                   className={`rounded-2xl border p-4 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                     selected
                       ? 'border-amber-500 bg-amber-50/70 ring-1 ring-amber-500/30 dark:border-amber-500 dark:bg-amber-950/30'
@@ -283,6 +470,69 @@ export default function SettingsManager({
         <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
+              <SlidersHorizontal className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              Features and tools
+            </CardTitle>
+            <CardDescription className="dark:text-slate-400">
+              Enable or disable optional features. Changes are saved immediately.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-2">
+            <SettingRow
+              id="overdue-notifications"
+              title="Overdue notifications"
+              description="Show the overdue-loan count and notification bell."
+              checked={featureToggles.overdueNotifications}
+              onChange={() => handleFeatureToggle('overdueNotifications')}
+            />
+            <SettingRow
+              id="whatsapp-reminders"
+              title="WhatsApp reminders"
+              description="Allow overdue loan reminders to be sent from loan actions."
+              checked={featureToggles.whatsappReminders}
+              onChange={() => handleFeatureToggle('whatsappReminders')}
+            />
+            <SettingRow
+              id="loan-pdf-statements"
+              title="Loan PDF statements"
+              description="Show the Download loan PDF action for each customer."
+              checked={featureToggles.loanPdfStatements}
+              onChange={() => handleFeatureToggle('loanPdfStatements')}
+            />
+            <SettingRow
+              id="phone-in-statements"
+              title="Phone in loan PDFs"
+              description="Include the customer phone number in downloaded statements."
+              checked={featureToggles.showPhoneInStatements}
+              onChange={() => handleFeatureToggle('showPhoneInStatements')}
+            />
+            <SettingRow
+              id="notes-in-statements"
+              title="Items and notes in PDFs"
+              description="Include the loan notes or items purchased in statements."
+              checked={featureToggles.showNotesInStatements}
+              onChange={() => handleFeatureToggle('showNotesInStatements')}
+            />
+            <SettingRow
+              id="compact-loan-table"
+              title="Compact loan table"
+              description="Reduce row spacing in the desktop customer loans table."
+              checked={featureToggles.compactLoanTable}
+              onChange={() => handleFeatureToggle('compactLoanTable')}
+            />
+            <SettingRow
+              id="confirm-destructive-actions"
+              title="Confirm destructive actions"
+              description="Ask before deleting loans, restoring backups, or resetting records."
+              checked={featureToggles.confirmDestructiveActions}
+              onChange={() => handleFeatureToggle('confirmDestructiveActions')}
+            />
+          </CardContent>
+        </Card>
+
+        <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
               <Eye className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
               Dashboard visibility
             </CardTitle>
@@ -300,7 +550,7 @@ export default function SettingsManager({
                 title="Overdue loans alert"
                 description="Show a warning when a customer loan passes its due date."
                 checked={showOverdueAlert}
-                onChange={() => setShowOverdueAlert((current) => !current)}
+                onChange={handleToggleOverdueAlert}
               />
             </div>
 
@@ -364,13 +614,7 @@ export default function SettingsManager({
           </CardContent>
         </Card>
 
-        <div className="flex justify-end">
-          <Button type="submit" variant="amber" className="w-full px-8 sm:w-auto">
-            <CheckCircle className="mr-2 h-4 w-4" />
-            Save Settings
-          </Button>
-        </div>
-      </form>
+      </div>
     </div>
   );
 }

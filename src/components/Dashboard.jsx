@@ -1,6 +1,6 @@
-import React from 'react';
+// import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HandCoins, Truck, PlusCircle, CheckCircle, Clock, ArrowRight, Download, AlertTriangle } from 'lucide-react';
+import { HandCoins, Truck, PlusCircle, CheckCircle, Clock, ArrowRight, Download, AlertTriangle, Bell } from 'lucide-react';
 import SummaryCard from './SummaryCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -58,9 +58,25 @@ export default function Dashboard({
       {/* Header Banner */}
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 border border-slate-800">
         <div>
-          <span className="bg-amber-500/20 text-amber-300 text-xs font-bold px-3 py-1 rounded-full uppercase tracking-wider inline-block mb-2 border border-amber-400/20">
-            Shop Overview & Metrics
-          </span>
+          <div className="mb-2 flex items-center justify-between gap-3 md:justify-start">
+            <span className="inline-block rounded-full border border-amber-400/20 bg-amber-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
+              Shop Overview &amp; Metrics
+            </span>
+            {(settings?.overdueNotifications ?? true) && <button
+              type="button"
+              onClick={() => navigate('/loans?filter=overdue')}
+              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white shadow-sm transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
+              aria-label={`${overdueLoans.length} overdue loan notifications`}
+              title="View overdue loan notifications"
+            >
+              <Bell className="h-5 w-5" aria-hidden="true" />
+              {overdueLoans.length > 0 && (
+                <span className="absolute -right-1 -top-1 flex min-w-[19px] h-[19px] items-center justify-center rounded-full border-2 border-slate-900 bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
+                  {overdueLoans.length > 99 ? '99+' : overdueLoans.length}
+                </span>
+              )}
+            </button>}
+          </div>
           <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight">
             Welcome to {shopName} System
           </h2>
@@ -68,28 +84,30 @@ export default function Dashboard({
             Track unpaid customer loans, repayments, and daily bread supplier deliveries effortlessly.
           </p>
         </div>
-        <div className="flex flex-col sm:flex-row flex-wrap items-stretch sm:items-center gap-3 w-full md:w-auto">
+        <div className="grid w-full gap-4 md:w-auto md:grid-cols-2">
           <Button
             onClick={() => navigate('/loans?action=new')}
             variant="amber"
-            className="flex items-center justify-center space-x-2"
+            size="lg"
+            className="h-14 justify-center gap-2 px-7 text-base sm:text-lg"
           >
-            <PlusCircle className="w-4 h-4" />
+            <PlusCircle className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2.2} />
             <span>New Customer Loan</span>
           </Button>
           <Button
             onClick={() => navigate('/supplier?action=new')}
             variant="indigo"
-            className="flex items-center justify-center space-x-2"
+            size="lg"
+            className="h-14 justify-center gap-3 px-7 text-base sm:text-lg"
           >
-            <Truck className="w-4 h-4" />
+            <Truck className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2} />
             <span>Record Bread Delivery</span>
           </Button>
           <button
             onClick={onOpenExportImport}
-            className="flex items-center justify-center space-x-2 bg-white/10 hover:bg-white/20 text-white border border-white/20 px-4 py-2.5 rounded-xl font-semibold text-sm transition-all shadow-sm active:scale-95"
+            className="flex h-14 items-center justify-center gap-3 rounded-xl border border-white/30 bg-transparent px-7 text-base font-semibold text-white shadow-sm transition-all hover:border-white/50 hover:bg-white/10 active:scale-[0.98] sm:w-fit sm:text-lg md:col-span-2"
           >
-            <Download className="w-4 h-4" />
+            <Download className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2} />
             <span>Download Records</span>
           </button>
         </div>
@@ -181,7 +199,7 @@ export default function Dashboard({
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8">
         {/* Recent Customer Loans Panel */}
         {widgets.recentLoans && (
-          <Card className="flex flex-col justify-between">
+          <Card className="h-full flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between pb-3 space-y-0">
               <CardTitle className="text-base sm:text-lg flex items-center space-x-2">
                 <HandCoins className="w-5 h-5 text-amber-500 flex-shrink-0" />
@@ -198,7 +216,7 @@ export default function Dashboard({
               </Button>
             </CardHeader>
 
-            <CardContent>
+            <CardContent className="flex-1">
               {recentLoans.length === 0 ? (
                 <p className="text-sm text-slate-500 py-6 text-center italic">No customer loans recorded yet.</p>
               ) : (
@@ -246,7 +264,7 @@ export default function Dashboard({
 
         {/* Recent Bread Supplier Deliveries Panel */}
         {widgets.recentDeliveries && (
-          <Card className="flex flex-col justify-between">
+          <Card className="h-full flex flex-col">
             <CardHeader className="flex flex-row items-center justify-between pb-3 space-y-0">
               <CardTitle className="text-base sm:text-lg flex items-center space-x-2">
                 <Truck className="w-5 h-5 text-indigo-600 flex-shrink-0" />
@@ -263,7 +281,7 @@ export default function Dashboard({
               </Button>
             </CardHeader>
 
-            <CardContent>
+            <CardContent className="flex-1">
               {recentSupplies.length === 0 ? (
                 <p className="text-sm text-slate-500 py-6 text-center italic">No bread deliveries recorded yet.</p>
               ) : (

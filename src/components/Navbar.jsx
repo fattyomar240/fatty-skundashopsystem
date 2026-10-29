@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Store, LayoutDashboard, HandCoins, Truck, Download, Settings } from 'lucide-react';
+import { Store, LayoutDashboard, HandCoins, Truck, Download, Settings, Users } from 'lucide-react';
 
 export default function Navbar({ onOpenExportImport, settings }) {
   const location = useLocation();
@@ -9,6 +9,7 @@ export default function Navbar({ onOpenExportImport, settings }) {
   const tabs = [
     { path: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
     { path: '/loans', label: 'Customer Loans', shortLabel: 'Loans', icon: HandCoins },
+    { path: '/customers', label: 'Customers', shortLabel: 'Customers', icon: Users },
     { path: '/supplier', label: 'Bread Supplier', shortLabel: 'Bread', icon: Truck },
     { path: '/reports', label: 'Reports', shortLabel: 'Reports', icon: Download },
     { path: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },

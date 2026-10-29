@@ -4,6 +4,7 @@ import Navbar from './components/Navbar';
 import Sidebar from './components/Sidebar';
 import Dashboard from './components/Dashboard';
 import LoanManager from './components/LoanManager';
+import CustomersManager from './components/CustomersManager';
 import SupplierManager from './components/SupplierManager';
 import ReportsPage from './components/ReportsPage';
 import SettingsManager from './components/SettingsManager';
@@ -56,8 +57,15 @@ export default function App() {
   };
 
   const handleSaveSettings = (newSettings) => {
+    const saved = saveSettings(newSettings);
+    if (!saved) {
+      toast.error('Settings could not be saved', {
+        description: 'Browser storage may be unavailable or full.',
+      });
+      return false;
+    }
     setSettings(newSettings);
-    saveSettings(newSettings);
+    return true;
   };
 
   const handleToggleSidebarCollapse = () => {
@@ -214,8 +222,13 @@ export default function App() {
                   onUpdateLoan={handleUpdateLoan}
                   onDeleteLoan={handleDeleteLoan}
                   onAddPayment={handleAddLoanPayment}
+                  settings={settings}
                 />
               }
+            />
+            <Route
+              path="/customers"
+              element={<CustomersManager loans={loans} />}
             />
             <Route
               path="/supplier"

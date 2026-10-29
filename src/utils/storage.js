@@ -113,9 +113,22 @@ const SETTINGS_KEY = 'Fatty_shop_settings';
 export const DEFAULT_SETTINGS = {
   shopName: "Fatty's Shop",
   shopSubtitle: "Loans & Supplies Tracker",
+  shopLogo: '',
+  shopPhone: '',
+  shopAddress: '',
+  shopEmail: '',
+  brandColor: '#1e3a8a',
+  breadColor: '#d97706',
   navigationMode: 'sidebar', // 'sidebar' | 'topbar'
   sidebarCollapsed: false,
   showOverdueAlert: true,
+  overdueNotifications: true,
+  whatsappReminders: true,
+  loanPdfStatements: true,
+  showPhoneInStatements: true,
+  showNotesInStatements: true,
+  compactLoanTable: false,
+  confirmDestructiveActions: true,
   dashboardWidgets: {
     customerLoansDue: true,
     totalLoansCollected: true,
@@ -148,8 +161,10 @@ export const getSettings = () => {
 export const saveSettings = (settings) => {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    return true;
   } catch (error) {
     console.error('Error saving settings to localStorage:', error);
+    return false;
   }
 };
 
