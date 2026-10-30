@@ -9,11 +9,24 @@ import {
   Settings,
   Shield,
   Store,
+  LockKeyhole,
+  Users,
+  Trash2,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { toast } from 'sonner';
+import {
+  changePin,
+  createUser,
+  DEFAULT_PERMISSIONS,
+  deleteUser,
+  getAccount,
+  getCurrentUser,
+  getUsers,
+  updateUser,
+} from '../utils/auth';
 
 function SettingSwitch({ id, checked, onChange, label }) {
   return (
@@ -66,6 +79,8 @@ export default function SettingsManager({
   onSaveSettings,
   onResetDemoData,
   onOpenExportImport,
+  onLock,
+  permissions = {},
 }) {
   const [shopName, setShopName] = useState(settings?.shopName || "Fatty's Shop");
   const [shopSubtitle, setShopSubtitle] = useState(settings?.shopSubtitle || 'Loans & Supplies Tracker');
@@ -77,6 +92,16 @@ export default function SettingsManager({
   const [breadColor, setBreadColor] = useState(settings?.breadColor || '#d97706');
   const [identitySaveStatus, setIdentitySaveStatus] = useState('');
   const identitySaveTimer = useRef(null);
+  const [currentPin, setCurrentPin] = useState('');
+  const [newPin, setNewPin] = useState('');
+  const [confirmNewPin, setConfirmNewPin] = useState('');
+  const account = getAccount();
+  const currentUser = getCurrentUser();
+  const [users, setUsers] = useState(getUsers);
+  const [newUserName, setNewUserName] = useState('');
+  const [newUserPin, setNewUserPin] = useState('');
+  const [newUserRole, setNewUserRole] = useState('Staff');
+  const [newUserPermissions, setNewUserPermissions] = useState({ ...DEFAULT_PERMISSIONS });
   const [navigationMode, setNavigationMode] = useState(settings?.navigationMode || 'sidebar');
   const [showOverdueAlert, setShowOverdueAlert] = useState(settings?.showOverdueAlert ?? true);
   const [featureToggles, setFeatureToggles] = useState({
@@ -156,6 +181,67 @@ export default function SettingsManager({
       ...settings,
       dashboardWidgets: nextWidgets,
     });
+  };
+
+  const handleChangePin = async () => {
+    if (!/^\d{4,8}$/.test(newPin)) {
+      toast.error('New PIN must contain 4 to 8 digits');
+      return;
+    }
+    if (newPin !== confirmNewPin) {
+      toast.error('PIN confirmation does not match');
+      return;
+    }
+    try {
+      await changePin(currentPin, newPin);
+      setCurrentPin('');
+      setNewPin('');
+      setConfirmNewPin('');
+      toast.success('PIN changed successfully');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'PIN could not be changed');
+    }
+  };
+
+  const permissionOptions = [
+    ['dashboard', 'Dashboard'], ['loans', 'Customer loans'], ['customers', 'Customers'],
+    ['supplies', 'Supplier'], ['reports', 'Reports'], ['settings', 'Settings'],
+    ['userManagement', 'Manage users'], ['dataManagement', 'Backup and data controls'],
+  ];
+
+  const handleCreateUser = async () => {
+    try {
+      await createUser({ name: newUserName, role: newUserRole, permissions: newUserPermissions, pin: newUserPin });
+      setUsers(getUsers());
+      setNewUserName('');
+      setNewUserPin('');
+      setNewUserRole('Staff');
+      setNewUserPermissions({ ...DEFAULT_PERMISSIONS });
+      toast.success('User account created');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'User could not be created');
+    }
+  };
+
+  const handleUpdateUserPermissions = async (user, permission, value) => {
+    try {
+      await updateUser(user.id, { role: user.role, permissions: { ...user.permissions, [permission]: value } });
+      setUsers(getUsers());
+      toast.success(`${user.name}'s access updated`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Access could not be updated');
+    }
+  };
+
+  const handleDeleteUser = (user) => {
+    if (!window.confirm(`Delete the account for ${user.name}?`)) return;
+    try {
+      deleteUser(user.id);
+      setUsers(getUsers());
+      toast.success('User account deleted');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'User could not be deleted');
+    }
   };
 
   const showSavedStatus = () => {
@@ -592,7 +678,74 @@ export default function SettingsManager({
           </CardContent>
         </Card>
 
+        {currentUser?.role === 'Admin' && (
         <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
+              <Users className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              Users and permissions
+            </CardTitle>
+            <CardDescription>Admin controls what each Staff account can use.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[1fr_1fr_140px]">
+              <input value={newUserName} onChange={(e) => setNewUserName(e.target.value)} placeholder="User name" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              <input value={newUserPin} onChange={(e) => setNewUserPin(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={8} placeholder="4–8 digit PIN" type="password" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              <select value={newUserRole} onChange={(e) => { setNewUserRole(e.target.value); setNewUserPermissions(e.target.value === 'Admin' ? { settings: true, userManagement: true, dataManagement: true } : { ...DEFAULT_PERMISSIONS }); }} className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
+                <option value="Staff">Staff</option><option value="Admin">Admin</option>
+              </select>
+              {newUserRole === 'Staff' && <div className="sm:col-span-3 grid gap-2 sm:grid-cols-4">
+                {permissionOptions.map(([key, label]) => (
+                  <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-950"><input type="checkbox" checked={Boolean(newUserPermissions[key])} onChange={(e) => setNewUserPermissions((current) => ({ ...current, [key]: e.target.checked }))} />{label}</label>
+                ))}
+              </div>}
+              <div className="sm:col-span-3"><Button type="button" onClick={handleCreateUser}>Create user</Button></div>
+            </div>
+
+            <div className="space-y-3">
+              {users.map((user) => (
+                <div key={user.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <div><p className="font-bold text-slate-900 dark:text-white">{user.name}</p><p className="text-xs text-slate-500">{user.role}</p></div>
+                    {user.id !== currentUser.id && <Button type="button" variant="outline" onClick={() => handleDeleteUser(user)} className="text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</Button>}
+                  </div>
+                  {user.role !== 'Admin' && <div className="grid gap-2 sm:grid-cols-4">
+                    {permissionOptions.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-950"><input type="checkbox" checked={Boolean(user.permissions?.[key])} onChange={(e) => handleUpdateUserPermissions(user, key, e.target.checked)} />{label}</label>)}
+                  </div>}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+        )}
+
+        <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
+          <CardHeader className="pb-4">
+            <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
+              <LockKeyhole className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
+              Account and lock
+            </CardTitle>
+            <CardDescription className="dark:text-slate-400">
+              {account ? `Owner: ${account.ownerName}. ` : ''}The shop locks automatically after 15 minutes of inactivity.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <input type="password" inputMode="numeric" maxLength={8} value={currentPin} onChange={(event) => setCurrentPin(event.target.value.replace(/\D/g, ''))} placeholder="Current PIN" aria-label="Current PIN" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              <input type="password" inputMode="numeric" maxLength={8} value={newPin} onChange={(event) => setNewPin(event.target.value.replace(/\D/g, ''))} placeholder="New PIN" aria-label="New PIN" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+              <input type="password" inputMode="numeric" maxLength={8} value={confirmNewPin} onChange={(event) => setConfirmNewPin(event.target.value.replace(/\D/g, ''))} placeholder="Confirm new PIN" aria-label="Confirm new PIN" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
+            </div>
+            <div className="flex flex-col gap-3 sm:flex-row">
+              <Button type="button" onClick={handleChangePin} className="justify-center">Change PIN</Button>
+              <Button type="button" variant="outline" onClick={onLock} className="justify-center">
+                <LockKeyhole className="mr-2 h-4 w-4" />
+                Lock Shop Now
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {(currentUser?.role === 'Admin' || permissions.dataManagement) && <Card className="border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
           <CardHeader className="pb-4">
             <CardTitle className="flex items-center gap-2 text-lg dark:text-slate-100">
               <Shield className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
@@ -612,7 +765,7 @@ export default function SettingsManager({
               Reset to Sample Records
             </Button>
           </CardContent>
-        </Card>
+        </Card>}
 
       </div>
     </div>

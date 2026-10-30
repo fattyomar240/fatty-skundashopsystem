@@ -11,32 +11,37 @@ import {
   ChevronRight,
   AlertTriangle,
   Users,
+  LockKeyhole,
 } from 'lucide-react';
 
 export default function Sidebar({
   onOpenExportImport,
   settings,
   onToggleCollapse,
+  onLock,
   overdueCount = 0,
+  permissions = {},
 }) {
   const isCollapsed = Boolean(settings?.sidebarCollapsed);
   const location = useLocation();
   const navigate = useNavigate();
 
   const tabs = [
-    { path: '/', label: 'Dashboard', icon: LayoutDashboard },
+    { path: '/', label: 'Dashboard', icon: LayoutDashboard, permission: 'dashboard' },
     {
       path: '/loans',
+      permission: 'loans',
       label: 'Customer Loans',
       icon: HandCoins,
       badge: overdueCount > 0 ? `${overdueCount} due` : null,
       badgeVariant: 'destructive',
     },
-    { path: '/customers', label: 'Customers', icon: Users },
-    { path: '/supplier', label: 'Bread Supplier', icon: Truck },
-    { path: '/reports', label: 'Reports', icon: Download },
-    { path: '/settings', label: 'Settings', icon: Settings },
+    { path: '/customers', label: 'Customers', icon: Users, permission: 'customers' },
+    { path: '/supplier', label: 'Bread Supplier', icon: Truck, permission: 'supplies' },
+    { path: '/reports', label: 'Reports', icon: Download, permission: 'reports' },
+    { path: '/settings', label: 'Settings', icon: Settings, permission: 'settings' },
   ];
+  const visibleTabs = tabs.filter((tab) => permissions[tab.permission]);
 
   return (
     <aside
@@ -68,7 +73,7 @@ export default function Sidebar({
 
       {/* Navigation Links */}
       <nav className="flex-1 px-3 py-4 space-y-1.5 overflow-y-auto">
-        {tabs.map((tab) => {
+        {visibleTabs.map((tab) => {
           const Icon = tab.icon;
           const isActive =
             tab.path === '/'
@@ -130,6 +135,17 @@ export default function Sidebar({
         >
           <Download className="w-4 h-4 text-amber-500 flex-shrink-0" />
           {!isCollapsed && <span>Download Records</span>}
+        </button>
+
+        <button
+          onClick={onLock}
+          title={isCollapsed ? 'Lock Shop' : undefined}
+          className={`w-full flex items-center justify-center rounded-xl text-xs font-bold transition-colors ${
+            isCollapsed ? 'p-3 bg-slate-800 text-slate-300 hover:text-white hover:bg-slate-700' : 'px-3 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 space-x-2'
+          }`}
+        >
+          <LockKeyhole className="h-4 w-4 text-amber-500 flex-shrink-0" />
+          {!isCollapsed && <span>Lock Shop</span>}
         </button>
 
         <button

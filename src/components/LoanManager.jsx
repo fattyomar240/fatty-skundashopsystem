@@ -9,7 +9,6 @@ import {
   Download,
   MessageCircle,
   AlertTriangle,
-  MoreVertical,
   UserRound,
   FileDown,
 } from 'lucide-react';
@@ -224,13 +223,17 @@ export default function LoanManager({
             aria-haspopup="menu"
             aria-expanded={isMenuOpen}
             onClick={() => setOpenActionMenuId(isMenuOpen ? null : loan.id)}
-            className={`p-1.5 rounded-lg transition-colors ${
+            className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${
               isMenuOpen
-                ? 'text-slate-700 bg-slate-100'
-                : 'text-slate-400 hover:text-slate-700 hover:bg-slate-100'
+                ? 'bg-slate-100 text-slate-700'
+                : 'text-slate-400 hover:bg-slate-100 hover:text-slate-700'
             }`}
           >
-            <MoreVertical className="w-4 h-4" />
+            <span aria-hidden="true" className="flex flex-col items-center gap-[3px]">
+              <span className="block h-[3px] w-[3px] shrink-0 rounded-full bg-current" />
+              <span className="block h-[3px] w-[3px] shrink-0 rounded-full bg-current" />
+              <span className="block h-[3px] w-[3px] shrink-0 rounded-full bg-current" />
+            </span>
           </button>
           {isMenuOpen && (
             <div

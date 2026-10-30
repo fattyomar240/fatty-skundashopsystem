@@ -2,18 +2,19 @@ import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Store, LayoutDashboard, HandCoins, Truck, Download, Settings, Users } from 'lucide-react';
 
-export default function Navbar({ onOpenExportImport, settings }) {
+export default function Navbar({ onOpenExportImport, settings, permissions = {} }) {
   const location = useLocation();
   const navigate = useNavigate();
 
   const tabs = [
-    { path: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard },
-    { path: '/loans', label: 'Customer Loans', shortLabel: 'Loans', icon: HandCoins },
-    { path: '/customers', label: 'Customers', shortLabel: 'Customers', icon: Users },
-    { path: '/supplier', label: 'Bread Supplier', shortLabel: 'Bread', icon: Truck },
-    { path: '/reports', label: 'Reports', shortLabel: 'Reports', icon: Download },
-    { path: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings },
+    { path: '/', label: 'Dashboard', shortLabel: 'Home', icon: LayoutDashboard, permission: 'dashboard' },
+    { path: '/loans', label: 'Customer Loans', shortLabel: 'Loans', icon: HandCoins, permission: 'loans' },
+    { path: '/customers', label: 'Customers', shortLabel: 'Customers', icon: Users, permission: 'customers' },
+    { path: '/supplier', label: 'Bread Supplier', shortLabel: 'Bread', icon: Truck, permission: 'supplies' },
+    { path: '/reports', label: 'Reports', shortLabel: 'Reports', icon: Download, permission: 'reports' },
+    { path: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings, permission: 'settings' },
   ];
+  const visibleTabs = tabs.filter((tab) => permissions[tab.permission]);
 
   const isSidebarMode = settings?.navigationMode === 'sidebar';
 
@@ -44,7 +45,7 @@ export default function Navbar({ onOpenExportImport, settings }) {
             </div>
 
             <nav className="hidden md:flex space-x-2">
-              {tabs.map((tab) => {
+              {visibleTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive =
                   tab.path === '/'
@@ -83,7 +84,7 @@ export default function Navbar({ onOpenExportImport, settings }) {
       {/* Mobile Bottom Navigation Bar */}
       <nav className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900 border-t border-slate-800 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
         <div className="flex justify-around px-1 pt-1.5">
-          {tabs.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive =
               tab.path === '/'

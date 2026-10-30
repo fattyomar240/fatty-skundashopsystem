@@ -21,12 +21,41 @@ import {
   resetToDemoData,
 } from './utils/storage';
 import { isLoanOverdue } from './utils/formatters';
+import LoginScreen from './components/LoginScreen';
+import { getAccount, getCurrentUser, hasPermission, isUnlocked, lockSession } from './utils/auth';
 
 export default function App() {
   const [loans, setLoans] = useState([]);
   const [supplies, setSupplies] = useState([]);
   const [settings, setSettings] = useState(getSettings());
   const [isExportImportOpen, setIsExportImportOpen] = useState(false);
+  const [isAuthenticated, setIsAuthenticated] = useState(isUnlocked);
+  const [currentUser, setCurrentUser] = useState(getCurrentUser);
+
+  const handleLock = () => {
+    lockSession();
+    setCurrentUser(null);
+    setIsAuthenticated(false);
+  };
+
+  useEffect(() => {
+    if (!isAuthenticated) return undefined;
+
+    const inactivityLimit = 15 * 60 * 1000;
+    let lastActivity = Date.now();
+    const recordActivity = () => { lastActivity = Date.now(); };
+    const events = ['pointerdown', 'keydown', 'touchstart'];
+    events.forEach((event) => window.addEventListener(event, recordActivity, { passive: true }));
+
+    const timer = window.setInterval(() => {
+      if (Date.now() - lastActivity >= inactivityLimit) handleLock();
+    }, 30 * 1000);
+
+    return () => {
+      events.forEach((event) => window.removeEventListener(event, recordActivity));
+      window.clearInterval(timer);
+    };
+  }, [isAuthenticated]);
 
   // ── Dark Mode ──
   const [isDark, setIsDark] = useState(() => {
@@ -174,6 +203,23 @@ export default function App() {
 
   const overdueCount = loans.filter(isLoanOverdue).length;
   const isSidebarMode = settings?.navigationMode === 'sidebar';
+  const permissions = Object.fromEntries([
+    'dashboard', 'loans', 'customers', 'supplies', 'reports', 'settings', 'userManagement', 'dataManagement'
+  ].map((permission) => [permission, currentUser?.role === 'Admin' || Boolean(currentUser?.permissions?.[permission]) || hasPermission(permission)]));
+
+  if (!isAuthenticated) {
+    const handleUnlocked = () => {
+      const account = getAccount();
+      if (account?.shopName) {
+        const updatedSettings = { ...settings, shopName: account.shopName };
+        saveSettings(updatedSettings);
+        setSettings(updatedSettings);
+      }
+      setCurrentUser(getCurrentUser());
+      setIsAuthenticated(true);
+    };
+    return <LoginScreen settings={settings} onUnlocked={handleUnlocked} />;
+  }
 
   return (
     <div className="min-h-screen flex flex-col md:flex-row text-slate-900 dark:text-slate-100 font-sans">
@@ -184,6 +230,8 @@ export default function App() {
           settings={settings}
           onToggleCollapse={handleToggleSidebarCollapse}
           overdueCount={overdueCount}
+          permissions={permissions}
+          onLock={handleLock}
           isDark={isDark}
           onToggleDark={toggleDark}
         />
@@ -195,6 +243,7 @@ export default function App() {
         <Navbar
           onOpenExportImport={() => setIsExportImportOpen(true)}
           settings={settings}
+          permissions={permissions}
           isDark={isDark}
           onToggleDark={toggleDark}
         />
@@ -247,14 +296,16 @@ export default function App() {
             />
             <Route
               path="/settings"
-              element={
+              element={permissions.settings ? (
                 <SettingsManager
                   settings={settings}
                   onSaveSettings={handleSaveSettings}
                   onResetDemoData={handleResetDemo}
                   onOpenExportImport={() => setIsExportImportOpen(true)}
+                  onLock={handleLock}
+                  permissions={permissions}
                 />
-              }
+              ) : <Navigate to="/" replace />}
             />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
