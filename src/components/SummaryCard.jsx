@@ -7,6 +7,7 @@ export default function SummaryCard({ title, value, subtitle, icon: Icon, color 
     amber: 'bg-amber-600 shadow-amber-200',
     emerald: 'bg-emerald-600 shadow-emerald-200',
     rose: 'bg-rose-600 shadow-rose-200',
+    indigo: 'bg-indigo-600 shadow-indigo-200',
   };
 
   return (

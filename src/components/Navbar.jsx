@@ -1,6 +1,6 @@
 import React from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { Store, LayoutDashboard, HandCoins, Truck, Download, Settings, Users } from 'lucide-react';
+import { Store, LayoutDashboard, HandCoins, Truck, Download, Settings, Users, Boxes, ShoppingCart, ReceiptText, BarChart3, ClipboardList, WalletCards } from 'lucide-react';
 
 export default function Navbar({ onOpenExportImport, settings, permissions = {} }) {
   const location = useLocation();
@@ -11,6 +11,12 @@ export default function Navbar({ onOpenExportImport, settings, permissions = {} 
     { path: '/loans', label: 'Customer Loans', shortLabel: 'Loans', icon: HandCoins, permission: 'loans' },
     { path: '/customers', label: 'Customers', shortLabel: 'Customers', icon: Users, permission: 'customers' },
     { path: '/supplier', label: 'Bread Supplier', shortLabel: 'Bread', icon: Truck, permission: 'supplies' },
+    { path: '/items', label: 'Items', shortLabel: 'Items', icon: Boxes, permission: 'products' },
+    { path: '/inventory', label: 'Inventory', shortLabel: 'Inventory', icon: ClipboardList, permission: 'products' },
+    { path: '/sales', label: 'Point of Sale', shortLabel: 'Sales', icon: ShoppingCart, permission: 'sales' },
+    { path: '/sales/history', label: 'Sales History', shortLabel: 'History', icon: ReceiptText, permission: 'sales' },
+    { path: '/sales/report', label: 'Sales Report', shortLabel: 'Sales report', icon: BarChart3, permission: 'sales' },
+    { path: '/expenses', label: 'Expenses & Profit', shortLabel: 'Profit', icon: WalletCards, permission: 'reports' },
     { path: '/reports', label: 'Reports', shortLabel: 'Reports', icon: Download, permission: 'reports' },
     { path: '/settings', label: 'Settings', shortLabel: 'Settings', icon: Settings, permission: 'settings' },
   ];
@@ -44,7 +50,7 @@ export default function Navbar({ onOpenExportImport, settings, permissions = {} 
               </div>
             </div>
 
-            <nav className="hidden md:flex space-x-2">
+            <nav className="hidden md:flex min-w-0 flex-1 justify-start gap-2 overflow-x-auto px-2">
               {visibleTabs.map((tab) => {
                 const Icon = tab.icon;
                 const isActive =
@@ -82,8 +88,8 @@ export default function Navbar({ onOpenExportImport, settings, permissions = {} 
       </header>
 
       {/* Mobile Bottom Navigation Bar */}
-      <nav className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-40 bg-slate-900 border-t border-slate-800 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
-        <div className="flex justify-around px-1 pt-1.5">
+      <nav className="md:hidden print:hidden fixed bottom-0 inset-x-0 z-40 overflow-x-auto bg-slate-900 border-t border-slate-800 pb-[max(0.4rem,env(safe-area-inset-bottom))]">
+        <div className="flex w-max min-w-full px-1 pt-1.5">
           {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive =
@@ -95,7 +101,7 @@ export default function Navbar({ onOpenExportImport, settings, permissions = {} 
               <button
                 key={tab.path}
                 onClick={() => navigate(tab.path)}
-                className={`flex flex-col items-center justify-center min-h-[52px] py-1 px-2 rounded-lg text-[11px] font-semibold min-w-0 flex-1 ${
+                className={`flex w-16 flex-none flex-col items-center justify-center min-h-[52px] py-1 px-2 rounded-lg text-[11px] font-semibold ${
                   isActive ? 'text-amber-400' : 'text-slate-400 hover:text-slate-200'
                 }`}
               >

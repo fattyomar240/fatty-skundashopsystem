@@ -12,6 +12,9 @@ import {
   LockKeyhole,
   Users,
   Trash2,
+  UserPlus,
+  ShieldCheck,
+  KeyRound,
 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -20,6 +23,7 @@ import { toast } from 'sonner';
 import {
   changePin,
   createUser,
+  CASHIER_PERMISSIONS,
   DEFAULT_PERMISSIONS,
   deleteUser,
   getAccount,
@@ -120,6 +124,13 @@ export default function SettingsManager({
     breadReceivedToday: settings?.dashboardWidgets?.breadReceivedToday ?? true,
     recentLoans: settings?.dashboardWidgets?.recentLoans ?? true,
     recentDeliveries: settings?.dashboardWidgets?.recentDeliveries ?? true,
+    salesToday: settings?.dashboardWidgets?.salesToday ?? true,
+    activeProducts: settings?.dashboardWidgets?.activeProducts ?? true,
+    unitsInStock: settings?.dashboardWidgets?.unitsInStock ?? true,
+    lowStock: settings?.dashboardWidgets?.lowStock ?? true,
+    outOfStock: settings?.dashboardWidgets?.outOfStock ?? true,
+    refunds: settings?.dashboardWidgets?.refunds ?? true,
+    attentionQueue: settings?.dashboardWidgets?.attentionQueue ?? true,
   });
 
   useEffect(() => () => {
@@ -153,6 +164,13 @@ export default function SettingsManager({
       breadReceivedToday: settings?.dashboardWidgets?.breadReceivedToday ?? true,
       recentLoans: settings?.dashboardWidgets?.recentLoans ?? true,
       recentDeliveries: settings?.dashboardWidgets?.recentDeliveries ?? true,
+      salesToday: settings?.dashboardWidgets?.salesToday ?? true,
+      activeProducts: settings?.dashboardWidgets?.activeProducts ?? true,
+      unitsInStock: settings?.dashboardWidgets?.unitsInStock ?? true,
+      lowStock: settings?.dashboardWidgets?.lowStock ?? true,
+      outOfStock: settings?.dashboardWidgets?.outOfStock ?? true,
+      refunds: settings?.dashboardWidgets?.refunds ?? true,
+      attentionQueue: settings?.dashboardWidgets?.attentionQueue ?? true,
     });
   }, [settings]);
 
@@ -230,6 +248,16 @@ export default function SettingsManager({
       toast.success(`${user.name}'s access updated`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Access could not be updated');
+    }
+  };
+
+  const handleUpdateUserRole = async (user, role) => {
+    try {
+      await updateUser(user.id, { role, permissions: { ...user.permissions } });
+      setUsers(getUsers());
+      toast.success(`${user.name}'s role changed to ${role}`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Role could not be updated');
     }
   };
 
@@ -342,6 +370,41 @@ export default function SettingsManager({
       key: 'recentDeliveries',
       title: 'Recent deliveries',
       description: 'Show the latest supplier delivery records.',
+    },
+    {
+      key: 'salesToday',
+      title: 'Sales today',
+      description: 'Show today’s completed sales and transaction value.',
+    },
+    {
+      key: 'activeProducts',
+      title: 'Active products',
+      description: 'Show the number of products available in this shop.',
+    },
+    {
+      key: 'unitsInStock',
+      title: 'Units in stock',
+      description: 'Show the total number of product units currently in stock.',
+    },
+    {
+      key: 'lowStock',
+      title: 'Low-stock alert',
+      description: 'Show products whose stock is at or below their individual alert level.',
+    },
+    {
+      key: 'outOfStock',
+      title: 'Out of stock',
+      description: 'Show products with zero stock remaining.',
+    },
+    {
+      key: 'refunds',
+      title: 'Refund summary',
+      description: 'Show refunded sales and records waiting for backup.',
+    },
+    {
+      key: 'attentionQueue',
+      title: 'Needs attention',
+      description: 'Show actionable low-stock, overdue, and backup alerts.',
     },
   ];
 
@@ -642,34 +705,16 @@ export default function SettingsManager({
 
             <div>
               <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                Summary cards
+                Dashboard widgets
               </h3>
               <div className="grid gap-3 md:grid-cols-2">
-                {widgetOptions.slice(0, 4).map((option) => (
+                {widgetOptions.map((option) => (
                   <SettingRow
                     key={option.key}
                     id={`widget-${option.key}`}
                     title={option.title}
                     description={option.description}
-                    checked={widgets[option.key]}
-                    onChange={() => handleToggleWidget(option.key)}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="mb-3 text-xs font-bold uppercase tracking-[0.16em] text-slate-500 dark:text-slate-400">
-                Recent activity
-              </h3>
-              <div className="grid gap-3 md:grid-cols-2">
-                {widgetOptions.slice(4).map((option) => (
-                  <SettingRow
-                    key={option.key}
-                    id={`widget-${option.key}`}
-                    title={option.title}
-                    description={option.description}
-                    checked={widgets[option.key]}
+                    checked={widgets[option.key] !== false}
                     onChange={() => handleToggleWidget(option.key)}
                   />
                 ))}
@@ -687,33 +732,30 @@ export default function SettingsManager({
             </CardTitle>
             <CardDescription>Admin controls what each Staff account can use.</CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="grid gap-3 rounded-2xl border border-slate-200 p-4 dark:border-slate-700 sm:grid-cols-[1fr_1fr_140px]">
-              <input value={newUserName} onChange={(e) => setNewUserName(e.target.value)} placeholder="User name" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
-              <input value={newUserPin} onChange={(e) => setNewUserPin(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={8} placeholder="4–8 digit PIN" type="password" className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" />
-              <select value={newUserRole} onChange={(e) => { setNewUserRole(e.target.value); setNewUserPermissions(e.target.value === 'Admin' ? { settings: true, userManagement: true, dataManagement: true } : { ...DEFAULT_PERMISSIONS }); }} className="rounded-xl border border-slate-300 px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950">
-                <option value="Staff">Staff</option><option value="Admin">Admin</option>
-              </select>
-              {newUserRole === 'Staff' && <div className="sm:col-span-3 grid gap-2 sm:grid-cols-4">
-                {permissionOptions.map(([key, label]) => (
-                  <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-950"><input type="checkbox" checked={Boolean(newUserPermissions[key])} onChange={(e) => setNewUserPermissions((current) => ({ ...current, [key]: e.target.checked }))} />{label}</label>
-                ))}
-              </div>}
-              <div className="sm:col-span-3"><Button type="button" onClick={handleCreateUser}>Create user</Button></div>
+          <CardContent className="space-y-6">
+            <div className="rounded-2xl border border-slate-200 bg-slate-50/70 p-4 dark:border-slate-700 dark:bg-slate-950/40">
+              <div className="mb-4 flex items-center gap-2"><UserPlus className="h-5 w-5 text-indigo-600" /><h3 className="font-bold text-slate-900 dark:text-white">Add a new user</h3></div>
+              <div className="grid gap-3 md:grid-cols-3">
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">User name<input value={newUserName} onChange={(e) => setNewUserName(e.target.value)} placeholder="e.g. Omar" className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950" /></label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">PIN<div className="relative mt-1.5"><KeyRound className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" /><input value={newUserPin} onChange={(e) => setNewUserPin(e.target.value.replace(/\D/g, ''))} inputMode="numeric" maxLength={8} placeholder="4–8 digits" type="password" className="w-full rounded-xl border border-slate-300 bg-white py-2.5 pl-9 pr-3 text-sm dark:border-slate-700 dark:bg-slate-950" /></div></label>
+                <label className="text-xs font-semibold text-slate-600 dark:text-slate-300">Role<select value={newUserRole} onChange={(e) => { setNewUserRole(e.target.value); setNewUserPermissions(e.target.value === 'Admin' ? Object.fromEntries(Object.keys(DEFAULT_PERMISSIONS).map((key) => [key, true])) : e.target.value === 'Cashier' ? { ...CASHIER_PERMISSIONS } : { ...DEFAULT_PERMISSIONS }); }} className="mt-1.5 w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm dark:border-slate-700 dark:bg-slate-950"><option value="Admin">Admin - Full access</option><option value="Staff">Staff - Custom access</option><option value="Cashier">Cashier - Daily sales access</option></select></label>
+              </div>
+              <div className={`mt-4 rounded-xl border px-4 py-3 ${newUserRole === 'Admin' ? 'border-amber-200 bg-amber-50 dark:border-amber-900 dark:bg-amber-950/30' : 'border-indigo-100 bg-indigo-50 dark:border-indigo-900 dark:bg-indigo-950/30'}`}><div className="flex items-start gap-3"><ShieldCheck className={`mt-0.5 h-5 w-5 shrink-0 ${newUserRole === 'Admin' ? 'text-amber-600' : 'text-indigo-600'}`} /><div><p className="text-sm font-bold text-slate-900 dark:text-white">{newUserRole === 'Admin' ? 'Administrator access' : newUserRole === 'Cashier' ? 'Cashier access' : 'Staff access'}</p><p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">{newUserRole === 'Admin' ? 'Can manage the whole shop, all users, settings, and backups.' : newUserRole === 'Cashier' ? 'Can use daily customer and loan tasks, with permissions limited by the Cashier template.' : 'Choose only the shop sections this person should be able to use.'}</p></div></div></div>
+              {newUserRole === 'Staff' && <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{permissionOptions.map(([key, label]) => <label key={key} className="flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"><input type="checkbox" checked={Boolean(newUserPermissions[key])} onChange={(e) => setNewUserPermissions((current) => ({ ...current, [key]: e.target.checked }))} />{label}</label>)}</div>}
+              <Button type="button" onClick={handleCreateUser} className="mt-4 justify-center"><UserPlus className="mr-2 h-4 w-4" />Create user</Button>
             </div>
-
             <div className="space-y-3">
-              {users.map((user) => (
-                <div key={user.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
-                  <div className="mb-3 flex items-center justify-between gap-3">
-                    <div><p className="font-bold text-slate-900 dark:text-white">{user.name}</p><p className="text-xs text-slate-500">{user.role}</p></div>
-                    {user.id !== currentUser.id && <Button type="button" variant="outline" onClick={() => handleDeleteUser(user)} className="text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</Button>}
+              <div className="flex items-center justify-between"><h3 className="font-bold text-slate-900 dark:text-white">Existing users</h3><Badge variant="secondary">{users.length} {users.length === 1 ? 'user' : 'users'}</Badge></div>
+              {users.map((user) => {
+                const allowedPermissions = permissionOptions.filter(([key]) => user.permissions?.[key]).length;
+                return <div key={user.id} className="rounded-2xl border border-slate-200 p-4 dark:border-slate-700">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{user.name.charAt(0).toUpperCase()}</div><div><div className="flex items-center gap-2"><p className="font-bold text-slate-900 dark:text-white">{user.name}</p>{user.id === currentUser.id && <Badge variant="secondary">Current user</Badge>}</div><p className="mt-0.5 text-xs text-slate-500">{user.role === 'Admin' ? 'Full administrative access' : `${allowedPermissions} of ${permissionOptions.length} permissions enabled`}</p></div></div>
+                    <div className="flex gap-2"><select aria-label={`Role for ${user.name}`} value={user.role} disabled={user.id === currentUser.id} onChange={(e) => handleUpdateUserRole(user, e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-950 disabled:opacity-60"><option value="Admin">Admin - Full access</option><option value="Staff">Staff - Custom access</option><option value="Cashier">Cashier - Daily sales access</option></select>{user.id !== currentUser.id && <Button type="button" variant="outline" onClick={() => handleDeleteUser(user)} className="text-red-600"><Trash2 className="mr-2 h-4 w-4" />Delete</Button>}</div>
                   </div>
-                  {user.role !== 'Admin' && <div className="grid gap-2 sm:grid-cols-4">
-                    {permissionOptions.map(([key, label]) => <label key={key} className="flex items-center gap-2 rounded-lg bg-slate-50 px-3 py-2 text-sm dark:bg-slate-950"><input type="checkbox" checked={Boolean(user.permissions?.[key])} onChange={(e) => handleUpdateUserPermissions(user, key, e.target.checked)} />{label}</label>)}
-                  </div>}
-                </div>
-              ))}
+                  {user.role !== 'Admin' && <div className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{permissionOptions.map(([key, label]) => <label key={key} className="flex cursor-pointer items-center gap-2 rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-700 dark:bg-slate-950 dark:text-slate-200"><input type="checkbox" checked={Boolean(user.permissions?.[key])} onChange={(e) => handleUpdateUserPermissions(user, key, e.target.checked)} />{label}</label>)}</div>}
+                </div>;
+              })}
             </div>
           </CardContent>
         </Card>

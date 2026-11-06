@@ -1,7 +1,10 @@
 // LocalStorage helper utilities with initial demo data
 
+import { DEMO_PRODUCTS, getProducts, getSales, getStockAdjustments, saveProducts, saveSale, saveStockAdjustment } from './commerce';
+
 const LOANS_KEY = 'Fatty_shop_loans';
 const SUPPLIES_KEY = 'Fatty_shop_supplies';
+const EXPENSES_KEY = 'Fatty_shop_expenses';
 
 const INITIAL_LOANS = [
   {
@@ -108,6 +111,26 @@ export const saveSupplies = (supplies) => {
   }
 };
 
+export const getExpenses = () => {
+  try {
+    const data = localStorage.getItem(EXPENSES_KEY);
+    return data ? JSON.parse(data) : [];
+  } catch (error) {
+    console.error('Error reading expenses from localStorage:', error);
+    return [];
+  }
+};
+
+export const saveExpenses = (expenses) => {
+  try {
+    localStorage.setItem(EXPENSES_KEY, JSON.stringify(expenses));
+    return true;
+  } catch (error) {
+    console.error('Error saving expenses to localStorage:', error);
+    return false;
+  }
+};
+
 const SETTINGS_KEY = 'Fatty_shop_settings';
 
 export const DEFAULT_SETTINGS = {
@@ -136,6 +159,13 @@ export const DEFAULT_SETTINGS = {
     breadReceivedToday: true,
     recentLoans: true,
     recentDeliveries: true,
+    salesToday: true,
+    activeProducts: true,
+    unitsInStock: true,
+    lowStock: true,
+    outOfStock: true,
+    refunds: true,
+    attentionQueue: true,
   },
 };
 
@@ -171,12 +201,20 @@ export const saveSettings = (settings) => {
 export const exportAllData = () => {
   const loans = getLoans();
   const supplies = getSupplies();
+  const expenses = getExpenses();
+  const commerceProducts = getProducts();
+  const commerceSales = getSales();
+  const stockAdjustments = getStockAdjustments();
   const settings = getSettings();
   const backup = {
     exportDate: new Date().toISOString(),
     version: '1.0',
     loans,
     supplies,
+    expenses,
+    products: commerceProducts,
+    sales: commerceSales,
+    stockAdjustments,
     settings,
   };
   return JSON.stringify(backup, null, 2);
@@ -188,6 +226,10 @@ export const importAllData = (jsonString) => {
     if (Array.isArray(data.loans) && Array.isArray(data.supplies)) {
       saveLoans(data.loans);
       saveSupplies(data.supplies);
+      if (Array.isArray(data.expenses)) saveExpenses(data.expenses);
+      if (Array.isArray(data.products)) saveProducts(data.products);
+      if (Array.isArray(data.sales)) data.sales.forEach((sale) => saveSale(sale));
+      if (Array.isArray(data.stockAdjustments)) data.stockAdjustments.forEach((adjustment) => saveStockAdjustment(adjustment));
       if (data.settings && typeof data.settings === 'object') {
         saveSettings(data.settings);
       }
@@ -203,5 +245,9 @@ export const importAllData = (jsonString) => {
 export const resetToDemoData = () => {
   localStorage.setItem(LOANS_KEY, JSON.stringify(INITIAL_LOANS));
   localStorage.setItem(SUPPLIES_KEY, JSON.stringify(INITIAL_SUPPLIES));
+  localStorage.removeItem(EXPENSES_KEY);
   localStorage.setItem(SETTINGS_KEY, JSON.stringify(DEFAULT_SETTINGS));
+  saveProducts(DEMO_PRODUCTS);
+  localStorage.removeItem('omar_shop_sales');
+  localStorage.removeItem('omar_shop_stock_adjustments');
 };

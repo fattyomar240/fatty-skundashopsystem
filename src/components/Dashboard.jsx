@@ -1,6 +1,6 @@
 // import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HandCoins, Truck, PlusCircle, CheckCircle, Clock, ArrowRight, Download, AlertTriangle, Bell } from 'lucide-react';
+import { HandCoins, Truck, PlusCircle, CheckCircle, Clock, ArrowRight, Download, AlertTriangle, Bell, ShoppingCart, Package, TrendingUp, ReceiptText, Boxes, WifiOff } from 'lucide-react';
 import SummaryCard from './SummaryCard';
 import { Card, CardHeader, CardTitle, CardContent } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +10,8 @@ import { formatCurrency, formatDateTime, isLoanOverdue } from '../utils/formatte
 export default function Dashboard({
   loans,
   supplies,
+  products = [],
+  sales = [],
   onOpenExportImport,
   settings,
 }) {
@@ -22,6 +24,13 @@ export default function Dashboard({
     breadReceivedToday: true,
     recentLoans: true,
     recentDeliveries: true,
+    salesToday: true,
+    activeProducts: true,
+    unitsInStock: true,
+    lowStock: true,
+    outOfStock: true,
+    refunds: true,
+    attentionQueue: true,
   };
 
   // Calculations for Loans
@@ -47,6 +56,18 @@ export default function Dashboard({
   );
   const todayBreadCount = todaySupplies.reduce((acc, s) => acc + (parseInt(s.quantity) || 0), 0);
 
+  const todaySales = sales.filter((sale) => sale.createdAt?.slice(0, 10) === todayStr && sale.status !== 'Refunded');
+  const todaySalesTotal = todaySales.reduce((sum, sale) => sum + (Number(sale.total) || 0), 0);
+  const refundedSales = sales.filter((sale) => sale.status === 'Refunded');
+  const unitsInStock = products.reduce((total, product) => total + (Number(product.stock) || 0), 0);
+  const outOfStockProducts = products.filter((product) => Number(product.stock) <= 0);
+  const lowStockProducts = products.filter((product) => {
+    const stock = Number(product.stock) || 0;
+    const lowStockThreshold = Math.max(1, Number(product.lowStock) || 0);
+    return stock > 0 && stock <= lowStockThreshold;
+  });
+  const pendingSyncCount = sales.filter((sale) => sale.syncStatus === 'pending').length;
+
   // Recent 5 loans & supplies
   const recentLoans = [...loans].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
   const recentSupplies = [...supplies].sort((a, b) => new Date(b.date) - new Date(a.date)).slice(0, 5);
@@ -55,61 +76,21 @@ export default function Dashboard({
 
   return (
     <div className="space-y-5 sm:space-y-8">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-xl flex flex-col md:flex-row md:items-center justify-between gap-5 sm:gap-6 border border-slate-800">
-        <div>
-          <div className="mb-2 flex items-center justify-between gap-3 md:justify-start">
-            <span className="inline-block rounded-full border border-amber-400/20 bg-amber-500/20 px-3 py-1 text-xs font-bold uppercase tracking-wider text-amber-300">
-              Shop Overview &amp; Metrics
-            </span>
-            {(settings?.overdueNotifications ?? true) && <button
-              type="button"
-              onClick={() => navigate('/loans?filter=overdue')}
-              className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/10 text-white shadow-sm transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-400"
-              aria-label={`${overdueLoans.length} overdue loan notifications`}
-              title="View overdue loan notifications"
-            >
-              <Bell className="h-5 w-5" aria-hidden="true" />
-              {overdueLoans.length > 0 && (
-                <span className="absolute -right-1 -top-1 flex min-w-[19px] h-[19px] items-center justify-center rounded-full border-2 border-slate-900 bg-rose-500 px-1 text-[10px] font-bold leading-none text-white">
-                  {overdueLoans.length > 99 ? '99+' : overdueLoans.length}
-                </span>
-              )}
-            </button>}
+      {/* Operations Header */}
+      <div className="rounded-lg border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900 sm:p-5">
+        <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-bold text-slate-950 dark:text-white sm:text-2xl">{shopName}</h2>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />Offline ready</span>
+            </div>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{new Date().toLocaleDateString(undefined, { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
           </div>
-          <h2 className="text-xl sm:text-3xl font-extrabold tracking-tight">
-            Welcome to {shopName} System
-          </h2>
-          <p className="text-slate-300 text-sm mt-1 max-w-xl">
-            Track unpaid customer loans, repayments, and daily bread supplier deliveries effortlessly.
-          </p>
-        </div>
-        <div className="grid w-full gap-4 md:w-auto md:grid-cols-2">
-          <Button
-            onClick={() => navigate('/loans?action=new')}
-            variant="amber"
-            size="lg"
-            className="h-14 justify-center gap-2 px-7 text-base sm:text-lg"
-          >
-            <PlusCircle className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2.2} />
-            <span>New Customer Loan</span>
-          </Button>
-          <Button
-            onClick={() => navigate('/supplier?action=new')}
-            variant="indigo"
-            size="lg"
-            className="h-14 justify-center gap-3 px-7 text-base sm:text-lg"
-          >
-            <Truck className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2} />
-            <span>Record Bread Delivery</span>
-          </Button>
-          <button
-            onClick={onOpenExportImport}
-            className="flex h-14 items-center justify-center gap-3 rounded-xl border border-white/30 bg-transparent px-7 text-base font-semibold text-white shadow-sm transition-all hover:border-white/50 hover:bg-white/10 active:scale-[0.98] sm:w-fit sm:text-lg md:col-span-2"
-          >
-            <Download className="shrink-0" style={{ width: 22, height: 22 }} strokeWidth={2} />
-            <span>Download Records</span>
-          </button>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            <Button type="button" variant="amber" onClick={() => navigate('/sales')}><ShoppingCart className="mr-2 h-4 w-4" />New sale</Button>
+            <Button type="button" variant="indigo" onClick={() => navigate('/products')}><Package className="mr-2 h-4 w-4" />Add product</Button>
+            <Button type="button" variant="outline" onClick={onOpenExportImport} className="col-span-2 sm:col-span-1"><Download className="mr-2 h-4 w-4" />Backup</Button>
+          </div>
         </div>
       </div>
 
@@ -144,7 +125,16 @@ export default function Dashboard({
         </div>
       )}
 
-      {/* Metric Cards Grid */}
+      {/* Business Summary */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        {widgets.salesToday && <SummaryCard title="Sales Today" value={formatCurrency(todaySalesTotal)} subtitle={`${todaySales.length} completed sale${todaySales.length === 1 ? '' : 's'}`} icon={TrendingUp} color="emerald" onClick={() => navigate('/sales/history')} />}
+        {widgets.activeProducts && <SummaryCard title="Active Products" value={products.length} subtitle={`${lowStockProducts.length} require attention`} icon={Boxes} color="indigo" onClick={() => navigate('/products')} />}
+        {widgets.unitsInStock && <SummaryCard title="Units in Stock" value={unitsInStock} subtitle={`Across ${products.length} active product${products.length === 1 ? '' : 's'}`} icon={Package} color="slate" onClick={() => navigate('/inventory')} />}
+        {widgets.lowStock && <SummaryCard title="Low Stock" value={lowStockProducts.length} subtitle={lowStockProducts.length ? 'Stock is at or below each product’s alert level' : 'No stock has reached its alert level'} icon={AlertTriangle} color={lowStockProducts.length ? 'rose' : 'emerald'} onClick={() => navigate('/inventory')} />}
+        {widgets.refunds && <SummaryCard title="Refunds" value={refundedSales.length} subtitle={pendingSyncCount ? `${pendingSyncCount} record(s) pending backup` : 'All local records saved'} icon={ReceiptText} color="rose" onClick={() => navigate('/sales/history')} />}
+      </div>
+
+      {/* Customer and Supplier Metrics */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {widgets.customerLoansDue && (
           <SummaryCard
@@ -194,6 +184,18 @@ export default function Dashboard({
           />
         )}
       </div>
+
+      {/* Attention Queue */}
+      {widgets.attentionQueue && (lowStockProducts.length > 0 || overdueLoans.length > 0 || pendingSyncCount > 0) && (
+        <Card>
+          <CardHeader className="pb-3"><CardTitle className="text-base sm:text-lg">Needs attention</CardTitle></CardHeader>
+          <CardContent className="grid gap-3 md:grid-cols-3">
+            {lowStockProducts.length > 0 && <button type="button" onClick={() => navigate('/inventory')} className="flex items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-left dark:border-amber-900 dark:bg-amber-950/30"><AlertTriangle className="h-5 w-5 shrink-0 text-amber-600" /><div><p className="text-sm font-bold text-slate-900 dark:text-white">{lowStockProducts.length} low-stock items</p><p className="text-xs text-slate-500">Review products before they run out</p></div></button>}
+            {overdueLoans.length > 0 && <button type="button" onClick={() => navigate('/loans?filter=overdue')} className="flex items-center gap-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-left dark:border-rose-900 dark:bg-rose-950/30"><Clock className="h-5 w-5 shrink-0 text-rose-600" /><div><p className="text-sm font-bold text-slate-900 dark:text-white">{overdueLoans.length} overdue loans</p><p className="text-xs text-slate-500">Follow up with outstanding customers</p></div></button>}
+            {pendingSyncCount > 0 && <button type="button" onClick={() => navigate('/sales/history')} className="flex items-center gap-3 rounded-lg border border-indigo-200 bg-indigo-50 p-3 text-left dark:border-indigo-900 dark:bg-indigo-950/30"><WifiOff className="h-5 w-5 shrink-0 text-indigo-600" /><div><p className="text-sm font-bold text-slate-900 dark:text-white">{pendingSyncCount} records pending backup</p><p className="text-xs text-slate-500">Save records before clearing this device</p></div></button>}
+          </CardContent>
+        </Card>
+      )}
 
       {/* Main Content Sections */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 sm:gap-8">

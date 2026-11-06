@@ -7,8 +7,14 @@ import LoanManager from './components/LoanManager';
 import CustomersManager from './components/CustomersManager';
 import SupplierManager from './components/SupplierManager';
 import ReportsPage from './components/ReportsPage';
+import ProductsManager from './components/ProductsManager';
+import InventoryManager from './components/InventoryManager';
+import SalesPOS from './components/SalesPOS';
+import SalesHistory from './components/SalesHistory';
+import SalesReports from './components/SalesReports';
 import SettingsManager from './components/SettingsManager';
 import ExportImportModal from './components/ExportImportModal';
+import ExpensesManager from './components/ExpensesManager';
 import { Toaster } from './components/ui/sonner';
 import { toast } from 'sonner';
 import {
@@ -16,6 +22,8 @@ import {
   saveLoans,
   getSupplies,
   saveSupplies,
+  getExpenses,
+  saveExpenses,
   getSettings,
   saveSettings,
   resetToDemoData,
@@ -23,10 +31,15 @@ import {
 import { isLoanOverdue } from './utils/formatters';
 import LoginScreen from './components/LoginScreen';
 import { getAccount, getCurrentUser, hasPermission, isUnlocked, lockSession } from './utils/auth';
+import { ensureDemoProducts, getProducts, getSales, saveProducts, saveSale, updateSale } from './utils/commerce';
+import { deleteSale } from './utils/commerce';
 
 export default function App() {
   const [loans, setLoans] = useState([]);
   const [supplies, setSupplies] = useState([]);
+  const [products, setProducts] = useState(() => ensureDemoProducts());
+  const [sales, setSales] = useState(getSales);
+  const [expenses, setExpenses] = useState(getExpenses);
   const [settings, setSettings] = useState(getSettings());
   const [isExportImportOpen, setIsExportImportOpen] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(isUnlocked);
@@ -83,6 +96,16 @@ export default function App() {
     setLoans(getLoans());
     setSupplies(getSupplies());
     setSettings(getSettings());
+    setExpenses(getExpenses());
+  };
+
+  const handleSaveExpenses = (nextExpenses) => {
+    if (!saveExpenses(nextExpenses)) {
+      toast.error('Expenses could not be saved');
+      return false;
+    }
+    setExpenses(nextExpenses);
+    return true;
   };
 
   const handleSaveSettings = (newSettings) => {
@@ -103,6 +126,44 @@ export default function App() {
       sidebarCollapsed: !settings.sidebarCollapsed,
     };
     handleSaveSettings(updated);
+  };
+
+  const handleSaveProducts = (nextProducts) => {
+    saveProducts(nextProducts);
+    setProducts(getProducts());
+  };
+
+  const handleCompleteSale = (sale) => {
+    const savedSale = saveSale(sale);
+    if (!savedSale) {
+      toast.error('Sale could not be saved. Check browser storage and try again.');
+      return false;
+    }
+    const nextProducts = products.map((product) => {
+      const soldItem = sale.items.find((item) => item.id === product.id);
+      return soldItem ? { ...product, stock: Number(product.stock) - Number(soldItem.quantity) } : product;
+    });
+    if (!saveProducts(nextProducts)) {
+      deleteSale(savedSale.id);
+      toast.error('Stock could not be saved. The sale was cancelled.');
+      return false;
+    }
+    setProducts(nextProducts);
+    setSales(getSales());
+    return savedSale;
+  };
+
+  const handleRefundSale = (saleId) => {
+    const sale = sales.find((item) => item.id === saleId);
+    if (!sale || sale.status === 'Refunded') return;
+    updateSale(saleId, { status: 'Refunded', refundedAt: new Date().toISOString() });
+    const nextProducts = products.map((product) => {
+      const refundedItem = sale.items.find((item) => item.id === product.id);
+      return refundedItem ? { ...product, stock: Number(product.stock) + Number(refundedItem.quantity) } : product;
+    });
+    saveProducts(nextProducts);
+    setProducts(nextProducts);
+    setSales(getSales());
   };
 
   const handleResetDemo = () => {
@@ -204,7 +265,7 @@ export default function App() {
   const overdueCount = loans.filter(isLoanOverdue).length;
   const isSidebarMode = settings?.navigationMode === 'sidebar';
   const permissions = Object.fromEntries([
-    'dashboard', 'loans', 'customers', 'supplies', 'reports', 'settings', 'userManagement', 'dataManagement'
+    'dashboard', 'loans', 'customers', 'supplies', 'products', 'sales', 'reports', 'settings', 'userManagement', 'dataManagement'
   ].map((permission) => [permission, currentUser?.role === 'Admin' || Boolean(currentUser?.permissions?.[permission]) || hasPermission(permission)]));
 
   if (!isAuthenticated) {
@@ -253,18 +314,20 @@ export default function App() {
           <Routes>
             <Route
               path="/"
-              element={
+              element={permissions.dashboard ? (
                 <Dashboard
                   loans={loans}
                   supplies={supplies}
+                  products={products}
+                  sales={sales}
                   onOpenExportImport={() => setIsExportImportOpen(true)}
                   settings={settings}
                 />
-              }
+              ) : <Navigate to="/settings" replace />}
             />
             <Route
               path="/loans"
-              element={
+              element={permissions.loans ? (
                 <LoanManager
                   loans={loans}
                   onAddLoan={handleAddLoan}
@@ -273,26 +336,51 @@ export default function App() {
                   onAddPayment={handleAddLoanPayment}
                   settings={settings}
                 />
-              }
+              ) : <Navigate to="/" replace />}
             />
             <Route
               path="/customers"
-              element={<CustomersManager loans={loans} />}
+              element={permissions.customers ? <CustomersManager loans={loans} /> : <Navigate to="/" replace />}
             />
             <Route
               path="/supplier"
-              element={
+              element={permissions.supplies ? (
                 <SupplierManager
                   supplies={supplies}
                   onAddSupply={handleAddSupply}
                   onUpdateSupply={handleUpdateSupply}
                   onDeleteSupply={handleDeleteSupply}
                 />
-              }
+              ) : <Navigate to="/" replace />}
+            />
+            <Route path="/products" element={<Navigate to="/items" replace />} />
+            <Route
+              path="/items"
+              element={permissions.products ? <ProductsManager products={products} onSaveProducts={handleSaveProducts} settings={settings} initialTab="items" /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/inventory"
+              element={permissions.products ? <InventoryManager products={products} onSaveProducts={handleSaveProducts} settings={settings} /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/sales"
+              element={permissions.sales ? <SalesPOS products={products} sales={sales} onCompleteSale={handleCompleteSale} settings={settings} /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/sales/history"
+              element={permissions.sales ? <SalesHistory sales={sales} onRefund={handleRefundSale} settings={settings} /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/sales/report"
+              element={permissions.sales ? <SalesReports sales={sales} settings={settings} /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/expenses"
+              element={permissions.reports ? <ExpensesManager expenses={expenses} onSaveExpenses={handleSaveExpenses} sales={sales} products={products} /> : <Navigate to="/" replace />}
             />
             <Route
               path="/reports"
-              element={<ReportsPage loans={loans} supplies={supplies} />}
+              element={permissions.reports ? <ReportsPage loans={loans} supplies={supplies} /> : <Navigate to="/" replace />}
             />
             <Route
               path="/settings"

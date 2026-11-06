@@ -12,6 +12,12 @@ import {
   AlertTriangle,
   Users,
   LockKeyhole,
+  Boxes,
+  ShoppingCart,
+  ReceiptText,
+  BarChart3,
+  ClipboardList,
+  WalletCards,
 } from 'lucide-react';
 
 export default function Sidebar({
@@ -38,6 +44,12 @@ export default function Sidebar({
     },
     { path: '/customers', label: 'Customers', icon: Users, permission: 'customers' },
     { path: '/supplier', label: 'Bread Supplier', icon: Truck, permission: 'supplies' },
+    { path: '/items', label: 'Items', icon: Boxes, permission: 'products' },
+    { path: '/inventory', label: 'Inventory', icon: ClipboardList, permission: 'products' },
+    { path: '/sales', label: 'Point of Sale', icon: ShoppingCart, permission: 'sales' },
+    { path: '/sales/history', label: 'Sales History', icon: ReceiptText, permission: 'sales' },
+    { path: '/sales/report', label: 'Sales Report', icon: BarChart3, permission: 'sales' },
+    { path: '/expenses', label: 'Expenses & Profit', icon: WalletCards, permission: 'reports' },
     { path: '/reports', label: 'Reports', icon: Download, permission: 'reports' },
     { path: '/settings', label: 'Settings', icon: Settings, permission: 'settings' },
   ];

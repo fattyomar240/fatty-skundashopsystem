@@ -7,8 +7,8 @@ export const DEFAULT_PERMISSIONS = {
   dashboard: true,
   loans: true,
   customers: true,
-  supplies: true,
-  reports: true,
+  supplies: true,  products: true,
+  sales: true,  reports: true,
   settings: false,
   userManagement: false,
   dataManagement: false,
@@ -17,6 +17,19 @@ export const DEFAULT_PERMISSIONS = {
 export const ADMIN_PERMISSIONS = Object.fromEntries(
   Object.keys(DEFAULT_PERMISSIONS).map((permission) => [permission, true]),
 );
+
+export const CASHIER_PERMISSIONS = {
+  ...DEFAULT_PERMISSIONS,
+  dashboard: true,
+  loans: true,
+  customers: true,
+  supplies: false,
+  reports: false,
+};
+
+export const USER_ROLES = ['Admin', 'Staff', 'Cashier'];
+
+const normalizeRole = (role) => USER_ROLES.includes(role) ? role : 'Staff';
 
 const bytesToBase64 = (bytes) => btoa(String.fromCharCode(...bytes));
 
@@ -147,11 +160,16 @@ export const createUser = async ({ name, role = 'Staff', permissions = DEFAULT_P
     throw new Error('A user with this name already exists.');
   }
   const salt = randomSalt();
+  const normalizedRole = normalizeRole(role);
   const user = {
     id: `user-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     name: name.trim(),
-    role: role === 'Admin' ? 'Admin' : 'Staff',
-    permissions: role === 'Admin' ? { ...ADMIN_PERMISSIONS } : { ...DEFAULT_PERMISSIONS, ...permissions },
+    role: normalizedRole,
+    permissions: normalizedRole === 'Admin'
+      ? { ...ADMIN_PERMISSIONS }
+      : normalizedRole === 'Cashier'
+        ? { ...CASHIER_PERMISSIONS }
+        : { ...DEFAULT_PERMISSIONS, ...permissions },
     salt: bytesToBase64(salt),
     pinHash: await hashPin(String(pin), salt),
     iterations: 120000,
@@ -170,10 +188,12 @@ export const updateUser = async (userId, { name, role, permissions, newPin = '' 
   }
   let updated = { ...users[index] };
   if (name?.trim()) updated.name = name.trim();
-  if (role) updated.role = role === 'Admin' ? 'Admin' : 'Staff';
+  if (role) updated.role = normalizeRole(role);
   updated.permissions = updated.role === 'Admin'
     ? { ...ADMIN_PERMISSIONS }
-    : { ...DEFAULT_PERMISSIONS, ...permissions };
+    : updated.role === 'Cashier'
+      ? { ...CASHIER_PERMISSIONS }
+      : { ...DEFAULT_PERMISSIONS, ...permissions };
   if (newPin) {
     if (!/^\d{4,8}$/.test(String(newPin))) throw new Error('PIN must contain 4 to 8 digits.');
     const salt = randomSalt();
