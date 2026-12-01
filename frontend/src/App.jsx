@@ -110,6 +110,20 @@ export default function App() {
     refreshData();
   }, []);
 
+  useEffect(() => {
+    const syncTillShift = (event) => {
+      if (
+        event.key !== null
+        && event.key !== 'omar_shop_till_shifts'
+        && event.key !== 'omar_shop_active_shop'
+      ) return;
+      setTillShifts(getTillShifts());
+      setActiveShift(getOpenTillShift());
+    };
+    window.addEventListener('storage', syncTillShift);
+    return () => window.removeEventListener('storage', syncTillShift);
+  }, []);
+
   const refreshData = () => {
     setLoans(getLoans());
     setCustomers(getCustomers());
