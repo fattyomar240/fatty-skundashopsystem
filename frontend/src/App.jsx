@@ -12,6 +12,7 @@ import InventoryManager from './components/InventoryManager';
 import SalesPOS from './components/SalesPOS';
 import SalesHistory from './components/SalesHistory';
 import SalesReports from './components/SalesReports';
+import TillShiftManager from './components/TillShiftManager';
 import SettingsManager from './components/SettingsManager';
 import ExportImportModal from './components/ExportImportModal';
 import ExpensesManager from './components/ExpensesManager';
@@ -20,6 +21,8 @@ import { toast } from 'sonner';
 import {
   getLoans,
   saveLoans,
+  getCustomers,
+  saveCustomers,
   getSupplies,
   saveSupplies,
   getExpenses,
@@ -31,14 +34,29 @@ import {
 import { isLoanOverdue } from './utils/formatters';
 import LoginScreen from './components/LoginScreen';
 import { getAccount, getCurrentUser, hasPermission, isUnlocked, lockSession } from './utils/auth';
-import { ensureDemoProducts, getProducts, getSales, saveProducts, saveSale, updateSale } from './utils/commerce';
-import { deleteSale } from './utils/commerce';
+import {
+  closeTillShift,
+  deleteSale,
+  ensureDemoProducts,
+  getOpenTillShift,
+  getProducts,
+  getSales,
+  getTillShiftTotals,
+  getTillShifts,
+  saveProducts,
+  saveSale,
+  startTillShift,
+  updateSale,
+} from './utils/commerce';
 
 export default function App() {
   const [loans, setLoans] = useState([]);
+  const [customers, setCustomers] = useState(getCustomers);
   const [supplies, setSupplies] = useState([]);
   const [products, setProducts] = useState(() => ensureDemoProducts());
   const [sales, setSales] = useState(getSales);
+  const [tillShifts, setTillShifts] = useState(getTillShifts);
+  const [activeShift, setActiveShift] = useState(getOpenTillShift);
   const [expenses, setExpenses] = useState(getExpenses);
   const [settings, setSettings] = useState(getSettings());
   const [isExportImportOpen, setIsExportImportOpen] = useState(false);
@@ -94,9 +112,21 @@ export default function App() {
 
   const refreshData = () => {
     setLoans(getLoans());
+    setCustomers(getCustomers());
     setSupplies(getSupplies());
     setSettings(getSettings());
     setExpenses(getExpenses());
+    setTillShifts(getTillShifts());
+    setActiveShift(getOpenTillShift());
+  };
+
+  const handleSaveCustomers = (nextCustomers) => {
+    if (!saveCustomers(nextCustomers)) {
+      toast.error('Customers could not be saved');
+      return false;
+    }
+    setCustomers(nextCustomers);
+    return true;
   };
 
   const handleSaveExpenses = (nextExpenses) => {
@@ -134,7 +164,11 @@ export default function App() {
   };
 
   const handleCompleteSale = (sale) => {
-    const savedSale = saveSale(sale);
+    if (!activeShift) {
+      toast.error('Open a till shift before completing a sale');
+      return false;
+    }
+    const savedSale = saveSale({ ...sale, shiftId: activeShift.id });
     if (!savedSale) {
       toast.error('Sale could not be saved. Check browser storage and try again.');
       return false;
@@ -151,6 +185,42 @@ export default function App() {
     setProducts(nextProducts);
     setSales(getSales());
     return savedSale;
+  };
+
+  const handleStartShift = (openingCash) => {
+    try {
+      const shift = startTillShift({
+        openingCash,
+        openedBy: currentUser?.name,
+        openedById: currentUser?.id,
+      });
+      setTillShifts(getTillShifts());
+      setActiveShift(shift);
+      return true;
+    } catch (error) {
+      toast.error(error.message || 'Till shift could not be opened');
+      return false;
+    }
+  };
+
+  const handleCloseShift = (countedCash) => {
+    if (!activeShift) {
+      toast.error('There is no open till shift to close');
+      return false;
+    }
+    try {
+      closeTillShift(activeShift.id, {
+        countedCash,
+        closedBy: currentUser?.name,
+        totals: getTillShiftTotals(activeShift, sales),
+      });
+      setTillShifts(getTillShifts());
+      setActiveShift(null);
+      return true;
+    } catch (error) {
+      toast.error(error.message || 'Till shift could not be closed');
+      return false;
+    }
   };
 
   const handleRefundSale = (saleId) => {
@@ -265,7 +335,7 @@ export default function App() {
   const overdueCount = loans.filter(isLoanOverdue).length;
   const isSidebarMode = settings?.navigationMode === 'sidebar';
   const permissions = Object.fromEntries([
-    'dashboard', 'loans', 'customers', 'supplies', 'products', 'sales', 'reports', 'settings', 'userManagement', 'dataManagement'
+    'dashboard', 'loans', 'customers', 'supplies', 'products', 'sales', 'reports', 'settings', 'userManagement', 'dataManagement', 'tillShifts'
   ].map((permission) => [permission, currentUser?.role === 'Admin' || Boolean(currentUser?.permissions?.[permission]) || hasPermission(permission)]));
 
   if (!isAuthenticated) {
@@ -340,7 +410,13 @@ export default function App() {
             />
             <Route
               path="/customers"
-              element={permissions.customers ? <CustomersManager loans={loans} /> : <Navigate to="/" replace />}
+              element={permissions.customers ? (
+                <CustomersManager
+                  loans={loans}
+                  customers={customers}
+                  onSaveCustomers={handleSaveCustomers}
+                />
+              ) : <Navigate to="/" replace />}
             />
             <Route
               path="/supplier"
@@ -364,7 +440,20 @@ export default function App() {
             />
             <Route
               path="/sales"
-              element={permissions.sales ? <SalesPOS products={products} sales={sales} onCompleteSale={handleCompleteSale} settings={settings} /> : <Navigate to="/" replace />}
+              element={permissions.sales ? <SalesPOS products={products} sales={sales} activeShift={activeShift} canManageShift={permissions.tillShifts} onCompleteSale={handleCompleteSale} settings={settings} /> : <Navigate to="/" replace />}
+            />
+            <Route
+              path="/till-shifts"
+              element={permissions.tillShifts ? (
+                <TillShiftManager
+                  shifts={tillShifts}
+                  activeShift={activeShift}
+                  sales={sales}
+                  currentUser={currentUser}
+                  onStartShift={handleStartShift}
+                  onCloseShift={handleCloseShift}
+                />
+              ) : <Navigate to="/" replace />}
             />
             <Route
               path="/sales/history"

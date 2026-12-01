@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Users, Search, Phone, HandCoins, CircleDollarSign, CheckCircle2, Clock3, AlertTriangle, History } from 'lucide-react';
+import { Users, Search, Phone, HandCoins, CircleDollarSign, CheckCircle2, Clock3, AlertTriangle, History, Plus, Trash2 } from 'lucide-react';
 import { formatCurrency, formatDate, formatDateTime, isLoanOverdue } from '../utils/formatters';
-import { openWhatsAppDebtReminder } from '../utils/whatsapp';
+import { openWhatsAppDebtReminder } from '@/utils/whatsapp';
 import Modal from './Modal';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -11,9 +11,15 @@ const customerKey = (loan) => {
   return phone || (loan.customerName || '').trim().toLowerCase();
 };
 
-export default function CustomersManager({ loans = [] }) {
+export default function CustomersManager({ loans = [], customers: savedCustomers = [], onSaveCustomers }) {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedKey, setSelectedKey] = useState(null);
+  const [isAddOpen, setIsAddOpen] = useState(false);
+  const [customerName, setCustomerName] = useState('');
+  const [customerPhone, setCustomerPhone] = useState('');
+  const [customerAddress, setCustomerAddress] = useState('');
+  const [customerNotes, setCustomerNotes] = useState('');
+  const [creditLimit, setCreditLimit] = useState('0');
 
   const customers = useMemo(() => {
     const grouped = new Map();
@@ -49,17 +55,73 @@ export default function CustomersManager({ loans = [] }) {
 
   const selectedCustomer = selectedKey ? customers.find((customer) => customer.key === selectedKey) : null;
 
+  const openAddCustomer = () => {
+    setCustomerName('');
+    setCustomerPhone('');
+    setCustomerAddress('');
+    setCustomerNotes('');
+    setCreditLimit('0');
+    setIsAddOpen(true);
+  };
+
+  const handleAddCustomer = (event) => {
+    event.preventDefault();
+    const name = customerName.trim();
+    const phone = customerPhone.trim();
+    const limit = Number(creditLimit);
+    if (!name) return;
+    if (!Number.isFinite(limit) || limit < 0) return;
+    if (phone && savedCustomers.some((customer) => (
+      String(customer.phone || '').replace(/\s+/g, '') === phone.replace(/\s+/g, '')
+    ))) return;
+
+    const now = new Date().toISOString();
+    const next = [
+      ...savedCustomers,
+      {
+        id: `customer-${Date.now()}`,
+        name,
+        phone,
+        address: customerAddress.trim(),
+        creditLimit: limit,
+        notes: customerNotes.trim(),
+        createdAt: now,
+        updatedAt: now,
+      },
+    ];
+    if (onSaveCustomers?.(next)) setIsAddOpen(false);
+  };
+
+  const deleteManualCustomer = (customer) => {
+    if (!window.confirm(`Delete ${customer.name}?`)) return;
+    const linkedLoan = loans.some((loan) => (
+      (customer.phone && loan.phone && loan.phone.replace(/\s+/g, '') === customer.phone.replace(/\s+/g, ''))
+      || (!customer.phone && String(loan.customerName || '').trim().toLowerCase() === customer.name.trim().toLowerCase())
+    ));
+    if (linkedLoan) {
+      window.alert('This customer cannot be deleted while loan history exists.');
+      return;
+    }
+    onSaveCustomers?.(savedCustomers.filter((item) => item.id !== customer.id));
+  };
+
   return (
     <div className="space-y-5 sm:space-y-8">
       <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 rounded-2xl sm:rounded-3xl p-5 sm:p-7 text-white shadow-xl border border-slate-800">
-        <div className="flex items-start gap-3">
-          <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
-            <Users className="h-6 w-6" />
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <div className="hidden sm:flex h-12 w-12 items-center justify-center rounded-xl bg-indigo-500/20 text-indigo-300">
+              <Users className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-extrabold">Customers</h1>
+              <p className="mt-1 text-sm text-slate-300">View customer balances, loan history, and repayment activity in one place.</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl sm:text-2xl font-extrabold">Customers</h1>
-            <p className="mt-1 text-sm text-slate-300">View customer balances, loan history, and repayment activity in one place.</p>
-          </div>
+          <Button type="button" onClick={openAddCustomer} className="shrink-0 bg-white text-slate-900 hover:bg-slate-100">
+            <Plus className="mr-2 h-4 w-4" />
+            <span className="hidden sm:inline">Add customer</span>
+          </Button>
         </div>
       </div>
 
@@ -72,6 +134,38 @@ export default function CustomersManager({ loans = [] }) {
           className="h-12 w-full rounded-xl border border-slate-200 bg-white pl-10 pr-4 text-sm outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
         />
       </div>
+
+      {savedCustomers.length > 0 && (
+        <div className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="font-bold text-slate-900">Customer directory</h2>
+            <span className="text-xs text-slate-500">{savedCustomers.length} profile{savedCustomers.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="divide-y divide-slate-100">
+            {savedCustomers
+              .filter((customer) => {
+                const term = searchTerm.trim().toLowerCase();
+                return !term || customer.name.toLowerCase().includes(term) || String(customer.phone || '').toLowerCase().includes(term);
+              })
+              .map((customer) => (
+                <div key={customer.id} className="flex items-center justify-between gap-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900">{customer.name}</p>
+                    <p className="mt-0.5 truncate text-xs text-slate-500">{customer.phone || 'No phone'} · Credit limit {formatCurrency(customer.creditLimit || 0)}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => deleteManualCustomer(customer)}
+                    className="shrink-0 rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                    title="Delete customer"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ))}
+          </div>
+        </div>
+      )}
 
       {filteredCustomers.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-slate-500">
@@ -119,6 +213,43 @@ export default function CustomersManager({ loans = [] }) {
           ))}
         </div>
       )}
+
+      <Modal
+        isOpen={isAddOpen}
+        onClose={() => setIsAddOpen(false)}
+        title="Add customer"
+        icon={Users}
+        onSubmit={handleAddCustomer}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)} className="flex-1">Cancel</Button>
+            <Button type="submit" className="flex-1">Save customer</Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+            Customer name *
+            <input value={customerName} onChange={(event) => setCustomerName(event.target.value)} required className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Phone
+            <input value={customerPhone} onChange={(event) => setCustomerPhone(event.target.value)} type="tel" className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700">
+            Credit limit
+            <input value={creditLimit} onChange={(event) => setCreditLimit(event.target.value)} type="number" min="0" step="0.01" className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+            Address
+            <input value={customerAddress} onChange={(event) => setCustomerAddress(event.target.value)} className="mt-1.5 h-11 w-full rounded-lg border border-slate-300 px-3 text-sm" />
+          </label>
+          <label className="text-sm font-semibold text-slate-700 sm:col-span-2">
+            Notes
+            <textarea value={customerNotes} onChange={(event) => setCustomerNotes(event.target.value)} rows={3} className="mt-1.5 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" />
+          </label>
+        </div>
+      </Modal>
 
       <Modal
         isOpen={Boolean(selectedCustomer)}

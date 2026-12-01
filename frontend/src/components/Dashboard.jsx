@@ -60,7 +60,6 @@ export default function Dashboard({
   const todaySalesTotal = todaySales.reduce((sum, sale) => sum + (Number(sale.total) || 0), 0);
   const refundedSales = sales.filter((sale) => sale.status === 'Refunded');
   const unitsInStock = products.reduce((total, product) => total + (Number(product.stock) || 0), 0);
-  const outOfStockProducts = products.filter((product) => Number(product.stock) <= 0);
   const lowStockProducts = products.filter((product) => {
     const stock = Number(product.stock) || 0;
     const lowStockThreshold = Math.max(1, Number(product.lowStock) || 0);

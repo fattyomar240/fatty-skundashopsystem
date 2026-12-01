@@ -225,6 +225,8 @@ export default function SettingsManager({
     ['dashboard', 'Dashboard'], ['loans', 'Customer loans'], ['customers', 'Customers'],
     ['supplies', 'Supplier'], ['reports', 'Reports'], ['settings', 'Settings'],
     ['userManagement', 'Manage users'], ['dataManagement', 'Backup and data controls'],
+    ['tillShifts', 'Open and close till shifts'], ['stockReceiving', 'Receive stock from suppliers'],
+    ['inventoryAdjustments', 'Adjust stock counts, damage, and loss'],
   ];
 
   const handleCreateUser = async () => {
@@ -253,7 +255,12 @@ export default function SettingsManager({
 
   const handleUpdateUserRole = async (user, role) => {
     try {
-      await updateUser(user.id, { role, permissions: { ...user.permissions } });
+      const permissions = role === 'Admin'
+        ? Object.fromEntries(Object.keys(DEFAULT_PERMISSIONS).map((key) => [key, true]))
+        : role === 'Cashier'
+          ? { ...CASHIER_PERMISSIONS }
+          : { ...DEFAULT_PERMISSIONS, ...user.permissions };
+      await updateUser(user.id, { role, permissions });
       setUsers(getUsers());
       toast.success(`${user.name}'s role changed to ${role}`);
     } catch (error) {

@@ -12,6 +12,9 @@ export const DEFAULT_PERMISSIONS = {
   settings: false,
   userManagement: false,
   dataManagement: false,
+  tillShifts: false,
+  stockReceiving: false,
+  inventoryAdjustments: false,
 };
 
 export const ADMIN_PERMISSIONS = Object.fromEntries(
@@ -25,6 +28,7 @@ export const CASHIER_PERMISSIONS = {
   customers: true,
   supplies: false,
   reports: false,
+  tillShifts: true,
 };
 
 export const USER_ROLES = ['Admin', 'Staff', 'Cashier'];
@@ -192,7 +196,7 @@ export const updateUser = async (userId, { name, role, permissions, newPin = '' 
   updated.permissions = updated.role === 'Admin'
     ? { ...ADMIN_PERMISSIONS }
     : updated.role === 'Cashier'
-      ? { ...CASHIER_PERMISSIONS }
+      ? { ...CASHIER_PERMISSIONS, ...permissions }
       : { ...DEFAULT_PERMISSIONS, ...permissions };
   if (newPin) {
     if (!/^\d{4,8}$/.test(String(newPin))) throw new Error('PIN must contain 4 to 8 digits.');

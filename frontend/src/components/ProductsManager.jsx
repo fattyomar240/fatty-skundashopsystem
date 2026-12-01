@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { AlertTriangle, Boxes, ClipboardList, Plus, Search, Pencil } from 'lucide-react';
+ import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AlertTriangle, Boxes, ClipboardList, Plus, Search, Pencil, MoreVertical, Trash2 } from 'lucide-react';
 import { getStockAdjustments, saveStockAdjustment } from '../utils/commerce';
 import { Button } from './ui/button';
 import { Badge } from './ui/badge';
@@ -10,13 +11,22 @@ const emptyProduct = { name: '', sku: '', category: '', unit: 'Piece', costPrice
 const CATEGORY_OPTIONS = ['General', 'Bakery', 'Groceries', 'Drinks', 'Food and Snacks', 'Household', 'Personal Care', 'Cosmetics', 'Clothing', 'Electronics', 'Health and Pharmacy', 'Stationery', 'Other'];
 const UNIT_OPTIONS = ['Piece', 'Pack', 'Box', 'Carton', 'Pair', 'Dozen', 'Kilogram (kg)', 'Gram (g)', 'Litre (L)', 'Millilitre (ml)', 'Metre (m)', 'Centimetre (cm)', 'Millimetre (mm)', 'Square metre (m²)', 'Other'];
 
-export default function ProductsManager({ products, onSaveProducts, settings, initialTab = 'items' }) {
+export default function ProductsManager({
+  products,
+  onSaveProducts,
+  settings,
+  initialTab = 'items',
+  canReceiveStock = false,
+  canManageStock = false,
+  canAdjustStock = false,
+}) {
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [form, setForm] = useState(emptyProduct);
   const [editingId, setEditingId] = useState(null);
   const [activeTab, setActiveTab] = useState(initialTab);
   const [adjustmentProductId, setAdjustmentProductId] = useState('');
-  const [adjustmentType, setAdjustmentType] = useState('Received');
+  const [adjustmentType, setAdjustmentType] = useState(canReceiveStock ? 'Received' : 'Stock count');
   const [adjustmentQuantity, setAdjustmentQuantity] = useState('');
   const [adjustmentNote, setAdjustmentNote] = useState('');
   const [adjustments, setAdjustments] = useState(getStockAdjustments);
@@ -59,11 +69,11 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
       unit: form.unit || 'Piece',
       costPrice: Number(form.costPrice) || 0,
       sellingPrice: Number(form.sellingPrice) || 0,
-      stock: Number(form.stock) || 0,
+      stock: canManageStock ? Number(form.stock) || 0 : Number(products.find((item) => item.id === editingId)?.stock) || 0,
       lowStock: Number(form.lowStock) || 0,
     };
     const next = editingId ? products.map((item) => item.id === editingId ? product : item) : [product, ...products];
-    onSaveProducts(next);
+    if (onSaveProducts(next) === false) return;
     setForm(emptyProduct);
     setEditingId(null);
     setShowProductForm(false);
@@ -78,10 +88,37 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  const deleteProduct = (product) => {
+    const shouldConfirm = settings?.confirmDestructiveActions ?? true;
+    if (shouldConfirm && !window.confirm(
+      `Delete "${product.name}" from your catalog? Existing sale and stock history will be kept.`,
+    )) return;
+
+    if (onSaveProducts(products.filter((item) => item.id !== product.id)) === false) return;
+    if (editingId === product.id) {
+      setEditingId(null);
+      setForm(emptyProduct);
+      setShowProductForm(false);
+    }
+    toast.success(`${product.name} deleted`);
+  };
+
+  const adjustProductStock = (product) => {
+    navigate(`/inventory?product=${encodeURIComponent(String(product.id))}`);
+  };
+
   const adjustStock = (event) => {
     event.preventDefault();
+    if (!canManageStock) {
+      toast.error('You do not have permission to change stock');
+      return;
+    }
     const quantity = Number(adjustmentQuantity);
     const product = products.find((item) => item.id === adjustmentProductId);
+    if (adjustmentType === 'Received' && !canReceiveStock) {
+      toast.error('You do not have permission to receive stock');
+      return;
+    }
     if (!product || quantity <= 0) {
       toast.error('Choose a product and enter a quantity greater than zero');
       return;
@@ -95,8 +132,15 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
       return;
     }
     const next = products.map((item) => item.id === product.id ? { ...item, stock: newStock } : item);
-    onSaveProducts(next);
-    saveStockAdjustment({ productId: product.id, productName: product.name, type: adjustmentType, quantity, previousStock: Number(product.stock), newStock, note: adjustmentNote.trim() });
+    if (onSaveProducts(next) === false) return;
+    const savedAdjustment = saveStockAdjustment({ productId: product.id, productName: product.name, type: adjustmentType, quantity, previousStock: Number(product.stock), newStock, note: adjustmentNote.trim() });
+    if (!savedAdjustment) {
+      const rolledBack = onSaveProducts(products) !== false;
+      toast.error(rolledBack
+        ? 'The stock change was rolled back because its history could not be saved'
+        : 'Stock history could not be saved or restored. Verify the inventory before retrying.');
+      return;
+    }
     setAdjustments(getStockAdjustments());
     setAdjustmentProductId('');
     setAdjustmentQuantity('');
@@ -125,7 +169,13 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Measurement unit<select value={form.unit || 'Piece'} onChange={(e) => setForm({ ...form, unit: e.target.value })} className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950">{customUnits.map((unit) => <option key={unit} value={unit}>{unit}</option>)}{UNIT_OPTIONS.map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Cost price<input type="number" min="0" value={form.costPrice} onChange={(e) => setForm({ ...form, costPrice: e.target.value })} placeholder="0.00" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Selling price<input type="number" min="0" value={form.sellingPrice} onChange={(e) => setForm({ ...form, sellingPrice: e.target.value })} placeholder="0.00" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
-            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Opening stock<input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="0" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
+            {canManageStock ? (
+              <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Opening stock<input type="number" min="0" value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} placeholder="0" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
+            ) : (
+              <p className="self-center text-xs text-slate-500 sm:col-span-2 lg:col-span-1">
+                Stock is changed through supplier receiving or inventory controls.
+              </p>
+            )}
             <div>
               <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Low-stock alert level<input type="number" min="0" value={form.lowStock} onChange={(e) => setForm({ ...form, lowStock: e.target.value })} placeholder="5" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
               <p className="mt-1 text-xs text-slate-500">Low stock starts when available stock reaches {Number(form.lowStock) || 0} or less (example: enter 30 to alert at 30 and below).</p>
@@ -139,11 +189,62 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
         <CardContent className="p-0 sm:px-6">
           {filtered.length > 0 && <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm"><thead className="border-b text-xs uppercase text-slate-500"><tr><th className="px-3 py-3 font-bold">Item</th><th className="px-3 py-3 font-bold">Category</th><th className="px-3 py-3 font-bold">Cost price</th><th className="px-3 py-3 font-bold">Selling price</th><th className="px-3 py-3 font-bold">Stock</th><th className="px-3 py-3 text-right font-bold">Actions</th></tr></thead><tbody className="divide-y dark:divide-slate-800">
-              {filtered.map((product) => <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40"><td className="px-3 py-3"><p className="font-bold text-slate-900 dark:text-white">{product.name}</p><p className="mt-0.5 text-xs text-slate-500">{product.sku || 'No barcode'} · {product.unit || 'Piece'}</p></td><td className="px-3 py-3 text-slate-600 dark:text-slate-300">{product.category}</td><td className="px-3 py-3 font-bold">GMD {Number(product.costPrice || 0).toFixed(2)}</td><td className="px-3 py-3 font-bold">GMD {Number(product.sellingPrice || 0).toFixed(2)}</td><td className="px-3 py-3"><p className="font-bold">{Number(product.stock) || 0}</p>{getStockLevel(product) === 'out' ? <span className="text-xs font-bold text-red-700">Out of stock</span> : getStockLevel(product) === 'critical' ? <span className="text-xs font-bold text-amber-700">Low stock</span> : <span className="text-xs font-bold text-emerald-700">Available</span>}</td><td className="px-3 py-3"><div className="flex justify-end"><Button type="button" size="sm" variant="outline" onClick={() => edit(product)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button></div></td></tr>)}
+              {filtered.map((product) => (
+                <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                  <td className="px-3 py-3">
+                    <p className="font-bold text-slate-900 dark:text-white">{product.name}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{product.sku || 'No barcode'} · {product.unit || 'Piece'}</p>
+                  </td>
+                  <td className="px-3 py-3 text-slate-600 dark:text-slate-300">{product.category}</td>
+                  <td className="px-3 py-3 font-bold">GMD {Number(product.costPrice || 0).toFixed(2)}</td>
+                  <td className="px-3 py-3 font-bold">GMD {Number(product.sellingPrice || 0).toFixed(2)}</td>
+                  <td className="px-3 py-3">
+                    <p className="font-bold">{Number(product.stock) || 0}</p>
+                    {getStockLevel(product) === 'out' ? <span className="text-xs font-bold text-red-700">Out of stock</span> : getStockLevel(product) === 'critical' ? <span className="text-xs font-bold text-amber-700">Low stock</span> : <span className="text-xs font-bold text-emerald-700">Available</span>}
+                  </td>
+                  <td className="px-3 py-3">
+                    <div className="flex justify-end">
+                      <ProductActions
+                        product={product}
+                        canReceiveStock={canReceiveStock}
+                        canAdjustStock={canAdjustStock}
+                        onEdit={() => edit(product)}
+                        onAdjust={() => adjustProductStock(product)}
+                        onDelete={() => deleteProduct(product)}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
             </tbody></table>
           </div>}
           <div className="divide-y md:hidden dark:divide-slate-800">
-            {filtered.map((product) => <div key={product.id} className="p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate font-bold text-slate-900 dark:text-white">{product.name}</p><p className="mt-0.5 text-xs text-slate-500">{product.sku || 'No barcode'} · {product.category} · {product.unit || 'Piece'}</p></div>{getStockLevel(product) === 'out' ? <Badge variant="destructive">Out of stock</Badge> : getStockLevel(product) === 'critical' ? <Badge className="bg-amber-100 text-amber-800">Low stock</Badge> : <Badge variant="success">Available</Badge>}</div><div className="mt-4 grid grid-cols-2 gap-3"><div><p className="text-xs text-slate-500">Cost price</p><p className="mt-0.5 font-bold">GMD {Number(product.costPrice || 0).toFixed(2)}</p></div><div><p className="text-xs text-slate-500">Selling price</p><p className="mt-0.5 font-bold">GMD {Number(product.sellingPrice || 0).toFixed(2)}</p></div><div><p className="text-xs text-slate-500">Stock</p><p className="mt-0.5 font-bold">{Number(product.stock) || 0}</p></div></div><div className="mt-4"><Button type="button" size="sm" variant="outline" className="w-full" onClick={() => edit(product)}><Pencil className="mr-1.5 h-3.5 w-3.5" />Edit</Button></div></div>)}
+            {filtered.map((product) => (
+              <div key={product.id} className="p-4">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-slate-900 dark:text-white">{product.name}</p>
+                    <p className="mt-0.5 text-xs text-slate-500">{product.sku || 'No barcode'} · {product.category} · {product.unit || 'Piece'}</p>
+                  </div>
+                  <div className="flex shrink-0 items-start gap-2">
+                    {getStockLevel(product) === 'out' ? <Badge variant="destructive">Out of stock</Badge> : getStockLevel(product) === 'critical' ? <Badge className="bg-amber-100 text-amber-800">Low stock</Badge> : <Badge variant="success">Available</Badge>}
+                    <ProductActions
+                      product={product}
+                      canReceiveStock={canReceiveStock}
+                      canAdjustStock={canAdjustStock}
+                      onEdit={() => edit(product)}
+                      onAdjust={() => adjustProductStock(product)}
+                      onDelete={() => deleteProduct(product)}
+                    />
+                  </div>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div><p className="text-xs text-slate-500">Cost price</p><p className="mt-0.5 font-bold">GMD {Number(product.costPrice || 0).toFixed(2)}</p></div>
+                  <div><p className="text-xs text-slate-500">Selling price</p><p className="mt-0.5 font-bold">GMD {Number(product.sellingPrice || 0).toFixed(2)}</p></div>
+                  <div><p className="text-xs text-slate-500">Stock</p><p className="mt-0.5 font-bold">{Number(product.stock) || 0}</p></div>
+                </div>
+              </div>
+            ))}
           </div>
           {!filtered.length && <p className="py-10 text-center text-sm text-slate-500">No items match this search and stock level.</p>}
         </CardContent>
@@ -174,7 +275,7 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
           <CardHeader><CardTitle className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-indigo-600" />Adjust stock</CardTitle><CardDescription>Record received stock or correct damaged, lost, removed, or counted quantities.</CardDescription></CardHeader>
           <CardContent><form onSubmit={adjustStock} className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300 sm:col-span-2 xl:col-span-1">Item<select required value={adjustmentProductId} onChange={(e) => setAdjustmentProductId(e.target.value)} className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"><option value="">Choose item</option>{products.map((product) => <option key={product.id} value={product.id}>{product.name} ({product.stock} in stock)</option>)}</select></label>
-            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Adjustment type<select value={adjustmentType} onChange={(e) => setAdjustmentType(e.target.value)} className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950"><option>Received</option><option>Stock count</option><option>Returned</option><option>Damaged</option><option>Lost</option><option>Removed</option></select></label>
+            <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Adjustment type<select value={adjustmentType} onChange={(e) => setAdjustmentType(e.target.value)} className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950">{canReceiveStock && <option>Received</option>}<option>Stock count</option><option>Returned</option><option>Damaged</option><option>Lost</option><option>Removed</option></select></label>
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300">Quantity<input required type="number" min="1" value={adjustmentQuantity} onChange={(e) => setAdjustmentQuantity(e.target.value)} placeholder="0" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
             <label className="text-xs font-bold text-slate-600 dark:text-slate-300 sm:col-span-2 xl:col-span-4">Reason or note<input value={adjustmentNote} onChange={(e) => setAdjustmentNote(e.target.value)} placeholder="Optional explanation" className="mt-1.5 w-full rounded-lg border px-3 py-2.5 text-sm font-normal dark:border-slate-700 dark:bg-slate-950" /></label>
             <div className="sm:col-span-2 xl:col-span-4"><Button type="submit">Apply adjustment</Button></div>
@@ -186,6 +287,62 @@ export default function ProductsManager({ products, onSaveProducts, settings, in
           {!adjustments.length && <p className="py-10 text-center text-sm text-slate-500">No stock adjustments recorded.</p>}
         </CardContent></Card>
       </>}
+    </div>
+  );
+}
+
+function ProductActions({ product, canReceiveStock, canAdjustStock, onEdit, onAdjust, onDelete }) {
+  const [isOpen, setIsOpen] = useState(false);
+  const runAction = (action) => {
+    setIsOpen(false);
+    action();
+  };
+
+  return (
+    <div
+      className="flex flex-col items-end"
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) setIsOpen(false);
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && isOpen) {
+          setIsOpen(false);
+          event.currentTarget.querySelector('[aria-haspopup="menu"]')?.focus();
+        }
+      }}
+    >
+      <button
+        type="button"
+        aria-label={`Actions for ${product.name}`}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
+        onClick={() => setIsOpen((open) => !open)}
+        className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-800"
+      >
+        <MoreVertical className="h-4 w-4" />
+      </button>
+      {isOpen && (
+        <div
+          role="menu"
+          aria-label={`${product.name} actions`}
+          className="z-20 mt-1 flex min-w-40 flex-col rounded-xl border border-slate-200 bg-white p-1 shadow-lg dark:border-slate-700 dark:bg-slate-900"
+        >
+          <button type="button" role="menuitem" onClick={() => runAction(onEdit)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
+            <Pencil className="h-4 w-4" />
+            Edit item
+          </button>
+          {(canReceiveStock || canAdjustStock) && (
+            <button type="button" role="menuitem" onClick={() => runAction(onAdjust)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-slate-100 dark:hover:bg-slate-800">
+              <ClipboardList className="h-4 w-4" />
+              {canReceiveStock && !canAdjustStock ? 'Receive stock' : 'Adjust stock'}
+            </button>
+          )}
+          <button type="button" role="menuitem" onClick={() => runAction(onDelete)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30">
+            <Trash2 className="h-4 w-4" />
+            Delete item
+          </button>
+        </div>
+      )}
     </div>
   );
 }
